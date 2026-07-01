@@ -93,7 +93,7 @@ numpy<2.3; python_version < "3.14"
 numpy; python_version >= "3.14"
 requests
 httpx
-pydantic>=2.9
+pydantic>=2.13.4
 pyyaml
 beautifulsoup4
 keyring
