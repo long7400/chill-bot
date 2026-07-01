@@ -1,0 +1,374 @@
+{# Knowledge sub-tab (Phase 6d), interactive vis-network memory graph.
+   Red-team A3: graph_panel.py (NiceGUI) rebuilt as a Jinja fragment reusing the
+   existing static/vis-network.min.js + knowledge_graph.graph_to_vis_json(). The
+   JS module ports near-verbatim; delivery changes from ui.run_javascript to an
+   inline <script>, the Edit action is a plain boosted <a href>, and vis-network
+   lazy-loads once (htmx doesn't fetch <script src> in swapped fragments). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">Knowledge</h2>
+    <div class="rb-group__actions">
+      <form hx-post="/area/knowledge-memory/knowledge/dream"
+            hx-target="#group-content" hx-swap="innerHTML" hx-disabled-elt="button"
+            {% if not dream_enabled %}data-disabled="1"{% endif %}
+            hx-confirm="Run dream cycle now? It merges, enriches, and infers relations.">
+        <button class="rb-btn rb-btn--primary" type="submit"
+                {% if not dream_enabled %}disabled{% endif %}
+                {{ 'title="Enable dream cycle first"' if not dream_enabled else 'title="Merge, enrich, infer"' }}>
+          Dream
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <div class="rb-graph-meta">
+    <label class="rb-graph-toggle">
+      <form hx-post="/area/knowledge-memory/knowledge/memory-toggle"
+            hx-target="#group-content" hx-swap="innerHTML"
+            hx-trigger="change from:find input[type=checkbox]">
+        <input type="checkbox" name="enabled" {{ 'checked' if memory_enabled }} aria-label="Enable memory">
+      </form>
+      Enable Memory
+    </label>
+    <span class="rb-badge">{{ memory_count }} memories</span>
+    <span class="rb-badge">{{ relations_count }} relations</span>
+  </div>
+  {% if graph_stats and graph_stats.entity_types %}
+  <p class="rb-caption">Types:
+    {% for k, v in graph_stats.entity_types|dictsort %}{{ k }}{% if not loop.last %}, {% endif %}{% endfor %}
+  </p>
+  {% endif %}
+
+{% if total_entities == 0 %}
+  <div class="rb-graph-empty">
+    <p class="rb-graph-empty__title">No memories yet</p>
+    <p class="rb-graph-empty__text">Your memory map will appear here as the assistant learns about you.</p>
+  </div>
+{% else %}
+  {# ── Controls bar (element ids are referenced by the ported JS) ── #}
+  <div class="rb-graph-toolbar">
+    <input id="graph-search" class="rb-input rb-graph-search" type="text" placeholder="Search entities…">
+    <div id="graph-type-filters" class="rb-graph-pills"></div>
+    <div class="rb-graph-toolbar__grow"></div>
+    <div id="graph-source-filters" class="rb-graph-pills">
+      <button class="rb-graph-pill rb-graph-pill--chat" data-source="chat" title="From conversations">Chat</button>
+      <button class="rb-graph-pill rb-graph-pill--docs" data-source="document" title="From uploaded documents">Documents</button>
+    </div>
+    <label class="rb-graph-toggle" title="Show/hide the User hub node">
+      <input type="checkbox" id="graph-user-toggle"> User hub
+    </label>
+    <label class="rb-graph-toggle" title="Hide entities with zero connections">
+      <input type="checkbox" id="graph-orphan-toggle"> Hide orphans
+    </label>
+    <span id="graph-stats-label" class="rb-caption">{{ graph.stats.shown_nodes }} memories · {{ graph.stats.shown_edges }} connections</span>
+    <button id="graph-fit-btn" class="rb-graph-pill" title="Fit to view">Fit</button>
+    <button id="graph-full-toggle" class="rb-graph-pill" title="Reset all filters and show the full graph">Show All</button>
+  </div>
+
+  {# ── Canvas + physics skeleton + detail overlay ── #}
+  <div class="rb-graph-canvas">
+    <div id="graph-container" class="rb-graph-canvas__stage"></div>
+    <div id="graph-skel" class="rb-graph-skel" aria-hidden="true">
+      <div class="rb-skel"></div>
+      <div class="rb-skel"></div>
+      <div class="rb-skel"></div>
+    </div>
+    <div id="graph-detail" class="rb-graph-detail" hidden></div>
+  </div>
+
+  {# ── vis-network JS (ported from graph_panel.py; data interpolated) ── #}
+  <script>
+  var RB_NODES = {{ graph.nodes|tojson }};
+  var RB_EDGES = {{ graph.edges|tojson }};
+  var RB_CENTER = {{ graph.center|tojson }};
+  var RB_TYPE_COLORS = {{ type_colors|tojson }};
+  var RB_EDIT_BASE = {{ edit_url_base|tojson }};
+  </script>
+  {% raw %}
+  <script>
+  (function() {
+    function start() {
+      clearTimeout(window._rowBotGraphBootTimer || 0);
+      if (window._rowBotGraph) {
+        try { window._rowBotGraph.dispose && window._rowBotGraph.dispose(); } catch(e) {}
+        window._rowBotGraph = null;
+      }
+      var G = window._rowBotGraph = {
+        allNodes: window.RB_NODES, allEdges: window.RB_EDGES,
+        centerId: window.RB_CENTER, typeColors: window.RB_TYPE_COLORS,
+        network: null, currentNodes: null, currentEdges: null,
+        activeFilters: new Set(), activeSourceFilters: new Set(),
+        showUserHub: true, hideUnlinked: false, isFullGraph: true,
+        searchDebounce: null, physicsTimer: null
+      };
+      // Read semantic tokens once at boot. vis-network paints to canvas, so
+      // node/edge colours need VALUES (classes can't reach canvas). Named-colour
+      // fallbacks keep this template free of literal hexes.
+      var _rs = getComputedStyle(document.documentElement);
+      function _tok(name, fallback) {
+        var v = (_rs.getPropertyValue(name) || "").trim();
+        return v || fallback;
+      }
+      var TOK = {
+        content: _tok("--content", "lightgray"),
+        contentMuted: _tok("--content-muted", "gray"),
+        border: _tok("--border", "dimgray"),
+        borderStrong: _tok("--border-strong", "silver"),
+        surface0: _tok("--surface-0", "black"),
+        accent: _tok("--accent", "orange"),
+        stateBadText: _tok("--state-bad-text", "salmon")
+      };
+      // Physics skeleton + aria-busy on the stage — the graph dark-focus register.
+      G.setLoading = function(on) {
+        var skel = document.getElementById("graph-skel");
+        var stage = document.getElementById("graph-container");
+        if (skel) skel.hidden = !on;
+        if (stage) { if (on) stage.setAttribute("aria-busy", "true"); else stage.removeAttribute("aria-busy"); }
+      };
+      G.dispose = function() {
+        if (G.physicsTimer) { clearTimeout(G.physicsTimer); G.physicsTimer = null; }
+        if (G.network) { try { G.network.destroy(); } catch(e) {} G.network = null; }
+      };
+      // HTML-escape operator-memory text before innerHTML (the detail card is
+      // built from extracted entities; _sanitize_text only strips surrogates).
+      G.esc = function(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+          return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+        });
+      };
+      G.recencyGlow = function(updatedAt) {
+        if (!updatedAt) return {bw: 1, bc: TOK.border};
+        var days = (Date.now() - new Date(updatedAt).getTime()) / 86400000;
+        if (days <= 7) return {bw: 3, bc: TOK.accent};         // fresh → identity accent
+        if (days <= 30) return {bw: 2, bc: TOK.contentMuted};  // ageing
+        if (days <= 90) return {bw: 1, bc: TOK.borderStrong};  // old
+        return {bw: 1, bc: TOK.border};                         // stale
+      };
+      G.isDocSource = function(src) { return (src || "").indexOf("document") === 0; };
+      G.styleNode = function(n) {
+        var glow = G.recencyGlow(n._updated_at);
+        var styled = Object.assign({}, n);
+        styled.borderWidth = glow.bw;
+        styled.color = {background: n.color, border: glow.bc, highlight: {background: n.color, border: TOK.accent}};
+        if (G.isDocSource(n._source)) { styled.shapeProperties = {borderDashes: [6,3]}; }
+        return styled;
+      };
+      G.allNodes = G.allNodes.map(G.styleNode);
+      G.currentNodes = G.allNodes; G.currentEdges = G.allEdges;
+      G.userNodeId = null;
+      for (var ui = 0; ui < G.allNodes.length; ui++) {
+        if ((G.allNodes[ui].label || "").toLowerCase() === "user") { G.userNodeId = G.allNodes[ui].id; break; }
+      }
+      G.createNetwork = function(nodes, edges, focusId) {
+        var container = document.getElementById("graph-container");
+        if (!container) return;
+        G.setLoading(true);
+        var data = { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
+        var options = {
+          physics: { solver: "forceAtlas2Based",
+            forceAtlas2Based: { gravitationalConstant: -40, centralGravity: 0.005, springLength: 120, springConstant: 0.06, damping: 0.4 },
+            stabilization: { iterations: 150, fit: true } },
+          nodes: { shape: "dot", borderWidth: 1, borderWidthSelected: 3, font: { size: 12 } },
+          edges: { smooth: { type: "continuous" }, width: 1, selectionWidth: 2, font: { color: "transparent", strokeColor: "transparent", size: 11 } },
+          interaction: { hover: true, tooltipDelay: 200, hideEdgesOnDrag: true, multiselect: false }
+        };
+        G.dispose();
+        G.network = new vis.Network(container, data, options);
+        G.network.on("hoverEdge", function(p) { data.edges.update({ id: p.edge, font: { color: TOK.content, strokeColor: TOK.surface0 } }); });
+        G.network.on("blurEdge", function(p) { data.edges.update({ id: p.edge, font: { color: "transparent", strokeColor: "transparent" } }); });
+        G.network.once("stabilizationIterationsDone", function() {
+          if (window._rowBotGraph !== G || !G.network) return;
+          G.setLoading(false);
+          if (focusId) { G.network.focus(focusId, { scale: 1.0, animation: true }); } else { G.network.fit({ animation: true }); }
+          if (G.physicsTimer) { clearTimeout(G.physicsTimer); }
+          G.physicsTimer = setTimeout(function() {
+            if (window._rowBotGraph !== G || !G.network) return;
+            try { G.network.setOptions({ physics: false }); } catch(e) {}
+            G.physicsTimer = null;
+          }, 5000);
+        });
+        G.network.on("click", function(params) {
+          var detail = document.getElementById("graph-detail");
+          if (!detail) return;
+          if (params.nodes.length === 0) { detail.hidden = true; return; }
+          var nid = params.nodes[0];
+          var node = nodes.find(function(n) { return n.id === nid; });
+          if (!node) { detail.hidden = true; return; }
+          var rels = edges.filter(function(e) { return e.from === nid || e.to === nid; });
+          var relHtml = "";
+          if (rels.length > 0) {
+            relHtml = "<div class=\"rb-graph-detail__block\">" + rels.slice(0, 10).map(function(e) {
+              var other = e.from === nid ? nodes.find(function(n) { return n.id === e.to; }) : nodes.find(function(n) { return n.id === e.from; });
+              var dir = e.from === nid ? "→" : "←";
+              return "<span class=\"rb-graph-detail__muted\">" + dir + "</span> <b>" + G.esc(e.label || "related") + "</b> " + G.esc(other ? other.label : "?");
+            }).join("<br>") + (rels.length > 10 ? "<br><i>…and " + (rels.length - 10) + " more</i>" : "") + "</div>";
+          }
+          var aliases = node._aliases ? "<div class=\"rb-graph-detail__muted rb-graph-detail__block\">Aliases: " + G.esc(node._aliases) + "</div>" : "";
+          var tags = node._tags ? "<div class=\"rb-graph-detail__muted rb-graph-detail__block\">Tags: " + G.esc(node._tags) + "</div>" : "";
+          var auditBits = [];
+          if (node._status) auditBits.push("Status: " + G.esc(node._status.replace("_", " ")));
+          if (node._tier) auditBits.push("Tier: " + G.esc(node._tier));
+          if (node._confidence !== undefined && node._confidence !== null && node._confidence !== "") auditBits.push("Confidence: " + Math.round(Number(node._confidence) * 100) + "%");
+          if (node._review_reason) auditBits.push("Review: " + G.esc(node._review_reason));
+          if (node._superseded_by) auditBits.push("Superseded by: " + G.esc(node._superseded_by));
+          if (node._recalled_at) auditBits.push("Recalled: " + G.esc(String(node._recalled_at).slice(0, 16)));
+          var auditHtml = auditBits.length ? "<div class=\"rb-graph-detail__muted rb-graph-detail__block\">" + auditBits.join(" | ") + "</div>" : "";
+          var srcLabel = G.isDocSource(node._source) ? "document" : "chat";
+          var agoText = "";
+          if (node._updated_at) {
+            var d = Math.floor((Date.now() - new Date(node._updated_at).getTime()) / 86400000);
+            agoText = d === 0 ? "today" : d === 1 ? "1 day ago" : d + " days ago";
+          }
+          var nodeColor = typeof node.color === "object" ? node.color.background : node.color;
+          var editBtn = "<a class=\"rb-graph-pill rb-graph-pill--edit\" href=\"" + window.RB_EDIT_BASE + "?entity=" + encodeURIComponent(nid) + "\">Edit</a>";
+          detail.innerHTML =
+            "<div class=\"rb-graph-detail__row\">"
+            + "<span class=\"rb-graph-detail__swatch\" style=\"--swatch:" + nodeColor + ";\"></span>"
+            + "<b class=\"rb-graph-detail__title\">" + G.esc(node.label) + "</b>"
+            + "<span class=\"rb-graph-detail__type\">(" + G.esc(node._type || "?") + ")</span>"
+            + "<span class=\"rb-graph-detail__deg\">" + G.esc(node._degree) + " connections</span>"
+            + editBtn + "</div>"
+            + (node._description ? "<div class=\"rb-graph-detail__desc\">" + G.esc(node._description) + "</div>" : "")
+            + aliases + tags + auditHtml + relHtml
+            + "<div class=\"rb-graph-detail__muted rb-graph-detail__block\">Source: " + srcLabel + (agoText ? " · Updated: " + G.esc(agoText) : "") + "</div>";
+          detail.hidden = false;
+          if (window.htmx) { htmx.process(detail); }
+        });
+        G.network.on("doubleClick", function(params) {
+          if (params.nodes.length === 0) return;
+          G.refocusOnNode(params.nodes[0]);
+        });
+        return G.network;
+      };
+      G.refocusOnNode = function(nodeId) {
+        var visited = new Set([nodeId]), frontier = [nodeId];
+        for (var h = 0; h < 2; h++) {
+          var next = [];
+          for (var fi = 0; fi < frontier.length; fi++) {
+            var fid = frontier[fi];
+            for (var ei = 0; ei < G.allEdges.length; ei++) {
+              var e = G.allEdges[ei];
+              if (e.from === fid && !visited.has(e.to)) { visited.add(e.to); next.push(e.to); }
+              if (e.to === fid && !visited.has(e.from)) { visited.add(e.from); next.push(e.from); }
+            }
+          }
+          frontier = next;
+        }
+        var subNodes = G.allNodes.filter(function(n) { return visited.has(n.id); });
+        var subEdges = G.allEdges.filter(function(e) { return visited.has(e.from) && visited.has(e.to); });
+        G.currentNodes = subNodes; G.currentEdges = subEdges; G.isFullGraph = false;
+        G.updateStatsLabel(subNodes.length, subEdges.length);
+        G.createNetwork(subNodes, subEdges, nodeId);
+      };
+      G.buildFilterPills = function() {
+        var container = document.getElementById("graph-type-filters");
+        if (!container) return;
+        var types = Array.from(new Set(G.allNodes.map(function(n) { return n._type; }))).sort();
+        container.innerHTML = "";
+        types.forEach(function(t) {
+          var color = G.typeColors[t] || TOK.contentMuted;
+          var pill = document.createElement("button");
+          pill.className = "rb-graph-pill";
+          pill.textContent = t; pill.dataset.type = t;
+          pill.style.setProperty("--graph-pill", color);
+          pill.onclick = function() {
+            if (G.activeFilters.has(t)) { G.activeFilters.delete(t); pill.removeAttribute("data-active"); }
+            else { G.activeFilters.add(t); pill.setAttribute("data-active", "true"); }
+            G.applyFilters();
+          };
+          container.appendChild(pill);
+        });
+      };
+      G.updateStatsLabel = function(n, e) {
+        var el = document.getElementById("graph-stats-label");
+        if (el) el.textContent = n + " memories · " + e + " connections";
+      };
+      G.applyFilters = function() {
+        var searchVal = ((document.getElementById("graph-search") || {}).value || "").toLowerCase();
+        var hasAny = G.activeFilters.size > 0 || G.activeSourceFilters.size > 0 || searchVal.length > 0 || !G.showUserHub || G.hideUnlinked;
+        var ds = G.network.body.data.nodes, eds = G.network.body.data.edges;
+        if (!hasAny) {
+          var nb = []; G.allNodes.forEach(function(n) { if (ds.get(n.id) !== null) nb.push({id: n.id, opacity: 1.0, color: n.color, font: {color: TOK.content, size: 12}}); });
+          if (nb.length) ds.update(nb);
+          var eb = []; G.allEdges.forEach(function(e) { if (eds.get(e.id) !== null) eb.push({id: e.id, color: {opacity: 1.0}}); });
+          if (eb.length) eds.update(eb);
+          G.updateStatsLabel(G.allNodes.length, G.allEdges.length); return;
+        }
+        var userEdges = new Set();
+        if (!G.showUserHub && G.userNodeId) { G.allEdges.forEach(function(e) { if (e.from === G.userNodeId || e.to === G.userNodeId) userEdges.add(e.id); }); }
+        var totalDeg = {};
+        if (G.hideOrphans) { G.allNodes.forEach(function(n) { totalDeg[n.id] = 0; }); G.allEdges.forEach(function(e) { totalDeg[e.from] = (totalDeg[e.from]||0)+1; totalDeg[e.to] = (totalDeg[e.to]||0)+1; }); }
+        var matchSet = new Set();
+        G.allNodes.forEach(function(n) {
+          var typeOk = !G.activeFilters.size || G.activeFilters.has(n._type);
+          var srcOk = !G.activeSourceFilters.size || (function() { var isDoc = G.isDocSource(n._source || "live"); return (G.activeSourceFilters.has("document") && isDoc) || (G.activeSourceFilters.has("chat") && !isDoc); })();
+          var searchOk = !searchVal || n.label.toLowerCase().indexOf(searchVal) >= 0 || (n._description||"").toLowerCase().indexOf(searchVal) >= 0 || (n._aliases||"").toLowerCase().indexOf(searchVal) >= 0 || (n._tags||"").toLowerCase().indexOf(searchVal) >= 0;
+          var userOk = G.showUserHub || n.id !== G.userNodeId;
+          var linkedOk = !G.hideOrphans || (totalDeg[n.id]||0) > 0;
+          if (typeOk && srcOk && searchOk && userOk && linkedOk) matchSet.add(n.id);
+        });
+        var nb2 = []; G.allNodes.forEach(function(n) { if (ds.get(n.id) === null) return; nb2.push(matchSet.has(n.id) ? {id: n.id, opacity: 1.0, color: n.color, font: {color: TOK.content, size: 12}} : {id: n.id, opacity: 0.12, color: TOK.border, font: {color: "transparent", size: 0}}); });
+        if (nb2.length) ds.update(nb2);
+        var eb2 = []; G.allEdges.forEach(function(e) { if (eds.get(e.id) === null) return; var both = matchSet.has(e.from) && matchSet.has(e.to); var hiddenUser = !G.showUserHub && userEdges.has(e.id); eb2.push({id: e.id, color: {opacity: (both && !hiddenUser) ? 1.0 : 0.06}}); });
+        if (eb2.length) eds.update(eb2);
+        var vis = G.allEdges.filter(function(e) { return matchSet.has(e.from) && matchSet.has(e.to) && (G.showUserHub || !userEdges.has(e.id)); });
+        G.updateStatsLabel(matchSet.size, vis.length);
+      };
+      G.wireControls = function() {
+        G.buildFilterPills();
+        var si = document.getElementById("graph-search");
+        if (si) { si.oninput = function() { clearTimeout(G.searchDebounce); G.searchDebounce = setTimeout(function() { G.applyFilters(); }, 300); }; }
+        document.querySelectorAll("#graph-source-filters button").forEach(function(btn) {
+          btn.onclick = function() {
+            var src = btn.dataset.source;
+            if (G.activeSourceFilters.has(src)) { G.activeSourceFilters.delete(src); btn.removeAttribute("data-active"); }
+            else { G.activeSourceFilters.add(src); btn.setAttribute("data-active", "true"); }
+            G.applyFilters();
+          };
+        });
+        var ut = document.getElementById("graph-user-toggle"); if (ut) { ut.checked = G.showUserHub; ut.onchange = function() { G.showUserHub = ut.checked; G.applyFilters(); }; }
+        var ot = document.getElementById("graph-orphan-toggle"); if (ot) { ot.checked = G.hideUnlinked; ot.onchange = function() { G.hideUnlinked = ot.checked; G.applyFilters(); }; }
+        var fb = document.getElementById("graph-fit-btn"); if (fb) { fb.onclick = function() { if (G.network) G.network.fit({ animation: true }); }; }
+        var ft = document.getElementById("graph-full-toggle");
+        if (ft) { ft.onclick = function() {
+          G.isFullGraph = true; G.currentNodes = G.allNodes; G.currentEdges = G.allEdges; G.activeFilters.clear(); G.activeSourceFilters.clear();
+          var s = document.getElementById("graph-search"); if (s) s.value = "";
+          document.querySelectorAll("#graph-type-filters button").forEach(function(b) { b.removeAttribute("data-active"); });
+          document.querySelectorAll("#graph-source-filters button").forEach(function(b) { b.removeAttribute("data-active"); });
+          G.updateStatsLabel(G.allNodes.length, G.allEdges.length);
+          G.createNetwork(G.allNodes, G.allEdges, G.centerId);
+        }; }
+      };
+      G.wireControls();
+      G.createNetwork(G.allNodes, G.allEdges, G.centerId);
+      G.applyFilters();
+    }
+
+    function boot() {
+      if (!document.getElementById("graph-container")) { window._rowBotGraphBootTimer = setTimeout(boot, 100); return; }
+      // Lazy-load vis-network once (htmx doesn't fetch <script src> in swapped fragments).
+      if (typeof window.vis === "undefined") {
+        var s = document.createElement("script");
+        s.src = "/static/vis-network.min.js";
+        s.onload = start;
+        s.onerror = function() {
+          // G is undefined here (start() never ran) — hide the skeleton + clear
+          // aria-busy inline, then surface the error. No G reference.
+          var skel = document.getElementById("graph-skel");
+          if (skel) skel.hidden = true;
+          var c = document.getElementById("graph-container");
+          if (c) { c.removeAttribute("aria-busy"); c.innerHTML = '<div class="rb-graph-error">Could not load the graph library.</div>'; }
+        };
+        document.head.appendChild(s);
+      } else { start(); }
+    }
+    boot();
+  })();
+  </script>
+  {% endraw %}
+{% endif %}
+</section>

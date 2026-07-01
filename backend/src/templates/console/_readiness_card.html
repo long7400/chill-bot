@@ -1,0 +1,28 @@
+{# One readiness card: worst-status headline badge + every sub-check row +
+   an "Open" drill link into the area. The badge carries the status color (dot
+   + label); the card itself stays neutral (no side-stripe accent). #}
+<section class="rb-card">
+  <header class="rb-card__head">
+    <h2 class="rb-card__title">{{ card.title }}</h2>
+    <span class="rb-badge rb-badge--{{ card.worst }}">
+      <span class="rb-pill__dot" style="--rb-pill-color: {{ card.worst_color }}"></span>
+      {{ card.worst_label }}
+    </span>
+  </header>
+
+  <ul class="rb-card__checks">
+    {% for c in card.checks %}
+    <li class="rb-card__check">
+      <span class="rb-pill__dot" style="--rb-pill-color: {{ c.color }}"></span>
+      <span class="rb-card__check-name">{{ c.name }}</span>
+      <span class="rb-card__check-detail rb-caption">{{ c.detail }}</span>
+    </li>
+    {% else %}
+    <li class="rb-card__check rb-caption">No checks for this area.</li>
+    {% endfor %}
+  </ul>
+
+  <a class="rb-card__open" href="/area/{{ card.area }}">
+    Open {{ card.title }} &rarr;
+  </a>
+</section>

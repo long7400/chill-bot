@@ -1,0 +1,178 @@
+{# System sub-tab — Phase 3a ruled-density: local access, execution, browser,
+   tunnels, logs. Settings render as ruled rows (label-left / control-right)
+   under section headings with a sticky in-page section-nav, not card stacks
+   (DESIGN §3). Button hierarchy: Saves are --secondary (workhorse, non-orange),
+   Enable/Disable toggles are the default border button, Clear is --danger —
+   orange no longer appears on every Save (audit #4). ngrok authtoken renders
+   masked-sentinel only (red-team S3): the input is empty + type=password; the
+   configured state shows the server-computed fingerprint as a caption, never
+   the plaintext. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head"><h2 class="rb-headline">System</h2></header>
+  <p class="rb-caption">Control local access, command execution, browser automation, tunnels, and logs.</p>
+
+  {% if not fs_present %}
+  <div class="rb-flash rb-flash--error" role="status">Filesystem tool not found.</div>
+  {% else %}
+  <nav class="rb-section-nav" aria-label="System sections">
+    <a class="rb-section-nav__link" href="#sys-workspace">Workspace</a>
+    <a class="rb-section-nav__link" href="#sys-shell">Shell</a>
+    <a class="rb-section-nav__link" href="#sys-browser">Browser</a>
+    <a class="rb-section-nav__link" href="#sys-file-ops">File ops</a>
+    <a class="rb-section-nav__link" href="#sys-tunnel">Tunnel</a>
+    <a class="rb-section-nav__link" href="#sys-logging">Logging</a>
+  </nav>
+
+  {# ── Workspace ──────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title" id="sys-workspace">Workspace folder</h3>
+    <form class="rb-row" hx-post="/area/system/system/workspace" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">Workspace root</span>
+      <div class="rb-row__control">
+        <input class="rb-input" name="workspace_root" value="{{ workspace }}" autocomplete="off">
+        {% if workspace and not workspace_exists %}<div class="rb-flash rb-flash--error">Folder not found: {{ workspace }}</div>{% endif %}
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save workspace</button>
+      </div>
+    </form>
+  </div>
+
+  {# ── Shell ──────────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title" id="sys-shell">Shell access</h3>
+    {% if shell_present %}
+    <form class="rb-row" hx-post="/area/system/system/tool-toggle" hx-target="#group-content" hx-swap="innerHTML">
+      <input type="hidden" name="tool" value="shell">
+      <input type="hidden" name="enabled" value="{{ 'off' if shell_enabled else 'on' }}">
+      <span class="rb-row__label">Shell tool</span>
+      <span class="rb-row__value">{{ 'Enabled' if shell_enabled else 'Disabled' }}</span>
+      <div class="rb-row__action">
+        <button class="rb-btn" type="submit">{{ 'Disable' if shell_enabled else 'Enable' }} shell tool</button>
+      </div>
+    </form>
+    <form class="rb-row" hx-post="/area/system/system/shell-blocked" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">Blocked patterns</span>
+      <div class="rb-row__control">
+        <span class="rb-row__hint">Comma-separated commands blocked from the shell tool.</span>
+        <input class="rb-input" name="blocked_commands" value="{{ shell_blocked }}" autocomplete="off">
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save patterns</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="rb-row">
+      <span class="rb-row__label">Shell tool</span>
+      <span class="rb-row__value">Shell tool not found.</span>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── Browser ────────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title" id="sys-browser">Browser automation</h3>
+    {% if browser_present %}
+    <form class="rb-row" hx-post="/area/system/system/tool-toggle" hx-target="#group-content" hx-swap="innerHTML">
+      <input type="hidden" name="tool" value="browser">
+      <input type="hidden" name="enabled" value="{{ 'off' if browser_enabled else 'on' }}">
+      <span class="rb-row__label">Browser tool</span>
+      <span class="rb-row__value">{{ 'Enabled' if browser_enabled else 'Disabled' }}</span>
+      <div class="rb-row__action">
+        <button class="rb-btn" type="submit">{{ 'Disable' if browser_enabled else 'Enable' }} browser tool</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="rb-row">
+      <span class="rb-row__label">Browser tool</span>
+      <span class="rb-row__value">Browser tool not found.</span>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── File operations ────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title" id="sys-file-ops">File operations</h3>
+    <form class="rb-row" hx-post="/area/system/system/tool-toggle" hx-target="#group-content" hx-swap="innerHTML">
+      <input type="hidden" name="tool" value="filesystem">
+      <input type="hidden" name="enabled" value="{{ 'off' if filesystem_enabled else 'on' }}">
+      <span class="rb-row__label">Filesystem tool</span>
+      <span class="rb-row__value">{{ 'Enabled' if filesystem_enabled else 'Disabled' }}</span>
+      <div class="rb-row__action">
+        <button class="rb-btn" type="submit">{{ 'Disable' if filesystem_enabled else 'Enable' }} filesystem tool</button>
+      </div>
+    </form>
+    <form class="rb-row rb-row--block" hx-post="/area/system/system/ops" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">Allowed operations</span>
+      <div class="rb-row__control">
+        {% for header, ops in ops_groups %}
+        <div class="rb-check">
+          <span class="rb-check__name">{{ header }}</span>
+          {% for op in ops %}
+          <label class="rb-check__label"><input type="checkbox" name="ops" value="{{ op }}" {{ 'checked' if op in selected_ops }}> {{ op }}</label>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save operations</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
+  {# ── Tunnel ─────────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title" id="sys-tunnel">Tunnel settings</h3>
+    <p class="rb-caption">{{ 'ngrok available' if tunnel_available else 'Not configured' }} · {{ active_tunnels|length }} active tunnel(s)</p>
+    {% for port, url in active_tunnels.items() %}
+    <div class="rb-caption">Port {{ port }}: {{ url }}</div>
+    {% endfor %}
+    <form class="rb-row rb-row--block" hx-post="/area/system/system/tunnel" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">ngrok tunnel</span>
+      <div class="rb-row__control">
+        <label class="rb-label">Provider</label>
+        <input class="rb-input" name="provider" value="{{ tunnel_provider }}" readonly>
+        <label class="rb-label">ngrok authtoken</label>
+        <input class="rb-input" name="authtoken" type="password" placeholder="leave blank to keep current">
+        {% if ngrok.configured %}<span class="rb-caption">Saved: {{ ngrok.fingerprint }}</span>{% endif %}
+        <label class="rb-check__label"><input type="checkbox" name="expose" {{ 'checked' if tunnel_expose }}> Expose task webhook endpoint</label>
+        <span class="rb-caption">Tunnel starts on next launch.</span>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save tunnel settings</button>
+      </div>
+    </form>
+    {% if ngrok.configured %}
+    <form class="rb-row" hx-post="/area/system/system/tunnel-clear" hx-target="#group-content" hx-swap="innerHTML"
+          hx-confirm="Clear the ngrok authtoken?">
+      <span class="rb-row__label">ngrok authtoken</span>
+      <span class="rb-row__value rb-caption">Clears the saved authtoken.</span>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--danger" type="submit">Clear authtoken</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  {# ── Logging ────────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title" id="sys-logging">Logging</h3>
+    <span class="rb-caption">Log folder: {{ log_dir }}</span>
+    <form class="rb-row" hx-post="/area/system/system/log-level" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">File log level</span>
+      <div class="rb-row__control">
+        <select class="rb-input" name="level">
+          {% for lvl in log_levels %}<option value="{{ lvl }}" {{ 'selected' if lvl == log_level }}>{{ lvl }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save level</button>
+      </div>
+    </form>
+  </div>
+</section>

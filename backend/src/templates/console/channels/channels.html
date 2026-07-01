@@ -1,0 +1,19 @@
+{# Channels area (Phase 5c): one card per registered channel. Text/photo/
+   document only (voice removed). Pairing, tunnel toggle, and WhatsApp live-QR
+   are deferred (flagged). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<p class="rb-caption">
+  Channels are text / photo / document only. Add credentials, then Start to
+  connect. Secrets are stored in the OS keyring when available.
+</p>
+
+<div class="rb-channel-cards">
+  {% for c in cards %}
+    {% include "console/channels/_channel_card.html" %}
+  {% else %}
+  <p class="rb-caption">No channels registered.</p>
+  {% endfor %}
+</div>

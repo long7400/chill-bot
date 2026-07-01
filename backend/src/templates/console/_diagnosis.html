@@ -1,0 +1,61 @@
+{# Diagnosis modal, loaded into #diag-slot on explicit click. Full check list,
+   every row labeled (name + status label + detail) per the Labeled-Color Rule.
+   Dark-focus register (Phase 4): on open, focus moves to the close button and
+   Tab is trapped inside the dialog; on close (Esc / backdrop / ×) focus returns
+   to the trigger that opened it. #}
+<div x-data="{
+       open: true,
+       lastFocus: null,
+       close() {
+         this.open = false;
+         if (this.lastFocus && this.lastFocus.focus) this.lastFocus.focus();
+       },
+       trap(e) {
+         if (!this.open || e.key !== 'Tab') return;
+         var d = this.$refs.dialog;
+         if (!d) return;
+         var f = Array.from(d.querySelectorAll('button:not([disabled]), a[href], input, select, textarea'))
+                     .filter(function(el) { return el.offsetParent !== null; });
+         if (!f.length) return;
+         if (f.length === 1) { e.preventDefault(); f[0].focus(); return; }
+         var first = f[0], last = f[f.length - 1];
+         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+       }
+     }"
+     x-show="open"
+     x-init="lastFocus = document.activeElement; $nextTick(function() { var c = $refs.dialog.querySelector('[data-autofocus]'); if (c) c.focus(); });"
+     x-transition
+     x-ref="dialog"
+     class="rb-modal-backdrop"
+     @click.self="close()"
+     @keydown.escape.window="close()"
+     @keydown.tab.window="trap($event)"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="diag-title">
+  <div class="rb-modal rb-panel">
+    <header class="rb-modal__head">
+      <h2 class="rb-title" id="diag-title">System diagnosis</h2>
+      <button class="rb-btn rb-btn--ghost rb-btn--icon" type="button"
+              data-autofocus
+              @click="close()" aria-label="Close diagnosis">&times;</button>
+    </header>
+    <ul class="rb-check-list">
+      {% for r in results %}
+      <li class="rb-check rb-check--{{ r.status }}">
+        <span class="rb-pill__dot" style="--rb-pill-color: {{ r.color }}"></span>
+        <div class="rb-check__body">
+          <div class="rb-check__head">
+            <span class="rb-check__name">{{ r.name }}</span>
+            <span class="rb-check__label rb-check__label--{{ r.status }}">{{ r.label }}</span>
+          </div>
+          {% if r.detail %}<span class="rb-check__detail rb-caption">{{ r.detail }}</span>{% endif %}
+        </div>
+      </li>
+      {% else %}
+      <li class="rb-caption">No checks available.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>

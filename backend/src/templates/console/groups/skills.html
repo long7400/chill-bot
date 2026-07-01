@@ -1,0 +1,89 @@
+{# Skills sub-tab: manual skill library. Toggle availability, edit / delete
+   custom skills, duplicate bundled ones. Skills-hub management (audit /
+   update / uninstall / browse marketplace) is deferred; signalled, not
+   silent. Phase 3c: this is a list surface, so structure stays a check-list
+   (ruled density applies to the rows inside). Button ranks: "Create Skill"
+   is the single list-view affordance -> stays --primary; Delete -> --danger;
+   Duplicate/Edit/Open-Source/Browse -> default rb-btn (nav/secondary). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">Skill Library</h2>
+    <div class="rb-group__actions">
+      <button class="rb-btn" type="button" disabled
+              title="Skills-hub marketplace lands in a follow-up.">Browse Skills</button>
+      <a class="rb-btn rb-btn--primary" href="/area/tools/skills/new">Create Skill</a>
+    </div>
+  </header>
+  <p class="rb-caption">
+    Available skills can be selected in chat and suggested when relevant.
+  </p>
+
+  <div class="rb-check-list">
+    {% for s in skills %}
+    <div class="rb-check">
+      <form hx-post="/area/tools/skills/toggle"
+            hx-target="#group-content" hx-swap="innerHTML"
+            hx-trigger="change from:find input[type=checkbox]">
+        <input type="hidden" name="name" value="{{ s.name }}">
+        <input type="checkbox" name="enabled" {{ 'checked' if s.enabled }}
+               aria-label="Enable {{ s.display_name }}">
+      </form>
+
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ s.icon }} {{ s.display_name }}</span>
+          {% if s.source == 'bundled' %}
+          <span class="rb-badge">Bundled</span>
+          {% elif s.hub and s.hub.source %}
+          <span class="rb-badge rb-badge--info">Public · {{ s.hub.source }}</span>
+          {% else %}
+          <span class="rb-badge rb-badge--info">Custom</span>
+          {% endif %}
+          <span class="rb-badge rb-badge--{{ 'ok' if s.enabled else 'inactive' }}">
+            {{ 'Available' if s.enabled else 'Off' }}
+          </span>
+          {% if s.usage_count %}<span class="rb-badge">{{ s.usage_count }} uses</span>{% endif %}
+          {% if s.last_used %}<span class="rb-badge">Last {{ s.last_used }}</span>{% endif %}
+          {% if s.tokens %}<span class="rb-badge">~{{ s.tokens }} tokens</span>{% endif %}
+        </div>
+
+        {% if s.description %}
+        <span class="rb-check__detail rb-caption">{{ s.description }}</span>
+        {% endif %}
+
+        <div class="rb-check__actions">
+          {% if s.source == 'user' %}
+          <a class="rb-btn" href="/area/tools/skills/edit?name={{ s.name }}">Edit</a>
+          <form hx-post="/area/tools/skills/delete"
+                hx-target="#group-content" hx-swap="innerHTML"
+                hx-confirm="Delete skill '{{ s.display_name }}'? This permanently removes the skill files.">
+            <input type="hidden" name="name" value="{{ s.name }}">
+            <button class="rb-btn rb-btn--danger" type="submit">Delete</button>
+          </form>
+          {% else %}
+          <form hx-post="/area/tools/skills/duplicate"
+                hx-target="#group-content" hx-swap="innerHTML">
+            <input type="hidden" name="name" value="{{ s.name }}">
+            <button class="rb-btn" type="submit">Duplicate &amp; Customise</button>
+          </form>
+          {% endif %}
+
+          {% if s.hub and s.hub.source %}
+          <button class="rb-btn" type="button" disabled
+                  title="Skills-hub audit / update / uninstall land in a follow-up.">Hub…</button>
+          {% endif %}
+          {% if s.hub and s.hub.url %}
+          <a class="rb-btn" href="{{ s.hub.url }}" target="_blank" rel="noopener">Open Source</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <p class="rb-caption">No skills found. Create one to get started!</p>
+    {% endfor %}
+  </div>
+</section>

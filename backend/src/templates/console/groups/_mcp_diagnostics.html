@@ -1,0 +1,13 @@
+{# MCP diagnostics (Phase 6b): masked config dump. The data is produced by
+   config.masked_config() server-side; the only safe path to a template
+   (red-team S3: secret keys are redacted via mask_mapping). #}
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">MCP diagnostics (masked)</h2>
+    <div class="rb-group__actions">
+      <a class="rb-btn" href="/area/tools/mcp">Back</a>
+    </div>
+  </header>
+  <p class="rb-caption">Secret values are redacted (key/token/secret/password/authorization/cookie).</p>
+  <pre class="rb-input" style="white-space:pre-wrap;max-height:60vh;overflow:auto">{{ diagnostics }}</pre>
+</section>

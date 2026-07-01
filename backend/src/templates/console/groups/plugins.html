@@ -1,0 +1,63 @@
+{# Plugins sub-tab (Phase 6b): card grid. Enable toggle, counts, missing-key
+   warning, load status, Configure + Uninstall. Marketplace + Tool-Recipes are
+   deferred (Browse disabled; recipes omitted). Plugin API keys render via
+   masked_plugin_status; never the value (red-team S3). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">Plugins</h2>
+    <div class="rb-group__actions">
+      <button class="rb-btn" type="button" disabled title="Marketplace browser lands in a follow-up.">Browse Marketplace</button>
+      <form hx-post="/area/tools/plugins/reload" hx-target="#group-content" hx-swap="innerHTML">
+        <button class="rb-btn rb-btn--secondary" type="submit">Reload Plugins</button>
+      </form>
+    </div>
+  </header>
+  <p class="rb-caption">Manage installed plugins. Browse the marketplace to discover new ones.</p>
+
+  <div class="rb-check-list">
+    {% for p in plugins %}
+    <div class="rb-check">
+      <form hx-post="/area/tools/plugins/toggle"
+            hx-target="#group-content" hx-swap="innerHTML"
+            hx-trigger="change from:find input[type=checkbox]">
+        <input type="hidden" name="plugin_id" value="{{ p.id }}">
+        <input type="checkbox" name="enabled" {{ 'checked' if p.enabled }}
+               aria-label="Enable {{ p.name }}">
+      </form>
+
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ p.icon }} {{ p.name }} <span class="rb-caption">v{{ p.version }}</span></span>
+          <span class="rb-badge rb-badge--{{ 'ok' if p.enabled else 'inactive' }}">
+            {{ 'On' if p.enabled else 'Off' }}
+          </span>
+          {% if p.tool_count %}<span class="rb-badge">{{ p.tool_count }} tools</span>{% endif %}
+          {% if p.skill_count %}<span class="rb-badge">{{ p.skill_count }} skills</span>{% endif %}
+          {% if not p.load_ok %}<span class="rb-badge rb-badge--error">failed to load</span>{% endif %}
+        </div>
+
+        {% if p.description %}<span class="rb-check__detail rb-caption">{{ p.description }}</span>{% endif %}
+        {% if p.missing_keys %}<span class="rb-check__detail rb-caption" style="color: var(--rb-danger-red-text)">⚠ Missing keys: {{ p.missing_keys|join(', ') }}</span>{% endif %}
+        {% if p.load_error %}<span class="rb-check__detail rb-caption" style="color: var(--rb-danger-red-text)">{{ p.load_error }}</span>{% endif %}
+
+        <div class="rb-check__actions">
+          {% if p.has_settings %}
+          <a class="rb-btn" href="/area/tools/plugins/{{ p.id }}/config">Configure</a>
+          {% endif %}
+          <form hx-post="/area/tools/plugins/{{ p.id }}/uninstall"
+                hx-target="#group-content" hx-swap="innerHTML"
+                hx-confirm="Uninstall '{{ p.name }}'? This removes the plugin folder and its stored keys/config.">
+            <button class="rb-btn rb-btn--danger" type="submit">Uninstall</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <p class="rb-caption">No plugins installed.</p>
+    {% endfor %}
+  </div>
+</section>

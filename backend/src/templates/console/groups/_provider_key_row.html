@@ -1,0 +1,41 @@
+{# One cloud API-key ruled row: masked status + Save form + (if a key exists)
+   Clear form. The status shows only source + fingerprint (****last4); never the
+   key itself (red-team S3). Phase 3b: converted from .rb-key-row card-stack to
+   .rb-row ruled density (label = name+status, control = password input, action =
+   Save). Clear is a separate ruled row beneath, matching the ngrok pattern in
+   system.html. Button ranks: Save -> --secondary (workhorse), Clear -> --danger. #}
+<form class="rb-row"
+      hx-post="/area/models-providers/providers/save-key"
+      hx-target="#group-content" hx-swap="innerHTML">
+  <input type="hidden" name="env" value="{{ p.env }}">
+  <div class="rb-row__label">
+    <span>{{ p.name }}</span>
+    <span class="rb-row__hint">
+      <span class="rb-badge rb-badge--{{ 'ok' if p.has_secret else 'inactive' }}">
+        {{ p.source_label }}{% if p.fingerprint %} ({{ p.fingerprint }}){% endif %}
+      </span>
+      {% if p.base_url %}{{ p.base_url }}{% endif %}
+    </span>
+  </div>
+  <div class="rb-row__control">
+    <input class="rb-input" type="password" name="value"
+           placeholder="Paste a new key to replace" autocomplete="off">
+  </div>
+  <div class="rb-row__action">
+    <button class="rb-btn rb-btn--secondary" type="submit">Save</button>
+  </div>
+</form>
+
+{% if p.has_secret %}
+<form class="rb-row"
+      hx-post="/area/models-providers/providers/clear-key"
+      hx-target="#group-content" hx-swap="innerHTML"
+      onsubmit="return confirm('Clear the {{ p.name }} key? This cannot be undone.')">
+  <input type="hidden" name="env" value="{{ p.env }}">
+  <span class="rb-row__label">{{ p.name }} key</span>
+  <span class="rb-row__value rb-caption">Clears the saved key.</span>
+  <div class="rb-row__action">
+    <button class="rb-btn rb-btn--danger" type="submit">Clear</button>
+  </div>
+</form>
+{% endif %}

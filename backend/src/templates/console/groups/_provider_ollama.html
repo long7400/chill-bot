@@ -1,0 +1,15 @@
+{# Local Ollama daemon row, reachability only (no in-app host setter; set
+   OLLAMA_HOST in the environment). #}
+<div class="rb-key-row rb-key-row--ollama">
+  <div class="rb-key-row__head">
+    <span class="rb-key-row__name">{{ ollama.name }}</span>
+    <span class="rb-badge rb-badge--{{ 'ok' if ollama.reachable else 'warn' }}">
+      {{ 'Running' if ollama.reachable else 'Not running' }}
+    </span>
+  </div>
+  {% if ollama.reachable %}
+  <span class="rb-caption">{{ ollama.model_count }} model(s) available · {{ ollama.base_url }}</span>
+  {% else %}
+  <span class="rb-caption">Start the Ollama daemon (OLLAMA_HOST env) to use local models.</span>
+  {% endif %}
+</div>

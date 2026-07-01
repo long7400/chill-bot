@@ -1,0 +1,28 @@
+{# Channel status row + Start/Stop. Self-polls every 2s while an op is pending
+   (covers the is_running() lag); stops polling once settled. Rendered inline in
+   the card and returned by the status/start/stop routes. A transient error
+   (failed start/stop) is shown inline until the next op. #}
+<span class="rb-ch-status" id="ch-status-{{ c.name }}"
+      {% if c.pending %}hx-get="/area/channels/{{ c.name }}/status" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  {% set badge = 'ok' if c.running else ('warn' if c.pending else ('inactive' if not c.configured else 'info')) %}
+  <span class="rb-badge rb-badge--{{ badge }}">
+    {% if c.pending_op == 'start' %}Starting…
+    {% elif c.pending_op == 'stop' %}Stopping…
+    {% elif c.running %}Running
+    {% elif c.configured %}Configured
+    {% else %}Not configured{% endif %}
+  </span>
+  {% if c.error %}<span class="rb-ch-error rb-caption">{{ c.error }}</span>{% endif %}
+  {% if not c.pending %}
+    {% if c.running %}
+    <button class="rb-btn rb-btn--danger" type="button"
+            hx-post="/area/channels/{{ c.name }}/stop"
+            hx-target="#ch-status-{{ c.name }}" hx-swap="outerHTML"
+            hx-confirm="Stop {{ c.display_name }}?">Stop</button>
+    {% elif c.configured %}
+    <button class="rb-btn rb-btn--secondary" type="button"
+            hx-post="/area/channels/{{ c.name }}/start"
+            hx-target="#ch-status-{{ c.name }}" hx-swap="outerHTML">Start</button>
+    {% endif %}
+  {% endif %}
+</span>

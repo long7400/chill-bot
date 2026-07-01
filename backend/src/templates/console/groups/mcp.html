@@ -1,0 +1,128 @@
+{# MCP sub-tab (Phase 6b): global switch + per-server cards (status, tools,
+   masked env/headers, conflicts) + add/edit/test/refresh/delete. Marketplace,
+   JSON import, in-app runtime install, and resources/prompts utilities are
+   deferred (disabled). Diagnostics uses masked_config() only (red-team S3). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+{% macro badge(label, kind='') -%}
+<span class="rb-badge rb-badge--{{ kind }}">{{ label }}</span>
+{%- endmacro %}
+
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">MCP Servers</h2>
+    <div class="rb-group__actions">
+      <button class="rb-btn" type="button" disabled title="Marketplace browser lands in a follow-up.">Browse</button>
+      <button class="rb-btn" type="button" disabled title="JSON import lands in a follow-up.">Import</button>
+      <a class="rb-btn rb-btn--primary" href="/area/tools/mcp/new">Add Server</a>
+    </div>
+  </header>
+
+  <div class="rb-check">
+    <form hx-post="/area/tools/mcp/set-global"
+          hx-target="#group-content" hx-swap="innerHTML"
+          hx-trigger="change from:find input[type=checkbox]">
+      <input type="checkbox" name="enabled" {{ 'checked' if summary.enabled }}
+             aria-label="Enable MCP globally">
+    </form>
+    <div class="rb-check__body">
+      <div class="rb-check__head">
+        <span class="rb-check__name">Enable MCP</span>
+        {% if summary.sdk_available %}{{ badge('SDK ready', 'ok') }}{% else %}{{ badge('SDK missing', 'inactive') }}{% endif %}
+        {{ badge(summary.connected_server_count ~ ' connected') }}
+        {{ badge(summary.enabled_tool_count ~ ' / ' ~ summary.tool_count ~ ' tools') }}
+        {% if summary.destructive_tool_count %}{{ badge(summary.destructive_tool_count ~ ' approval-gated') }}{% endif %}
+      </div>
+      <span class="rb-check__detail rb-caption">Connect external tool servers via the Model Context Protocol.</span>
+    </div>
+  </div>
+
+  <div class="rb-check-list">
+    {% for s in servers %}
+    <div class="rb-check">
+      <form hx-post="/area/tools/mcp/toggle-server"
+            hx-target="#group-content" hx-swap="innerHTML"
+            hx-trigger="change from:find input[type=checkbox]">
+        <input type="hidden" name="name" value="{{ s.name }}">
+        <input type="checkbox" name="enabled" {{ 'checked' if s.enabled }}
+               aria-label="Enable {{ s.name }}">
+      </form>
+
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ s.name }}</span>
+          {{ badge(s.transport) }}
+          {% if s.status == 'connected' %}{{ badge(s.status, 'ok') }}
+          {% elif s.status == 'error' %}{{ badge(s.status, 'error') }}
+          {% else %}{{ badge(s.status, 'inactive') }}{% endif %}
+          {% if s.tools %}{{ badge(s.tools|selectattr('enabled')|list|length ~ ' / ' ~ s.tools|length ~ ' tools') }}{% endif %}
+        </div>
+
+        {% if s.last_error %}<span class="rb-check__detail rb-caption" style="color: var(--rb-danger-red-text)">{{ s.last_error }}</span>{% endif %}
+        {% for c in s.conflicts %}<span class="rb-check__detail rb-caption">⚠ {{ c }}</span>{% endfor %}
+
+        {% if s.tools %}
+        <ul class="rb-check-list" style="margin:.25rem 0">
+          {% for t in s.tools %}
+          <li class="rb-check" style="padding:.35rem">
+            <form hx-post="/area/tools/mcp/toggle-tool"
+                  hx-target="#group-content" hx-swap="innerHTML"
+                  hx-trigger="change from:find input[type=checkbox]">
+              <input type="hidden" name="server" value="{{ s.name }}">
+              <input type="hidden" name="tool" value="{{ t.name }}">
+              <input type="checkbox" name="enabled" {{ 'checked' if t.enabled }}
+                     aria-label="Enable {{ t.name }}">
+            </form>
+            <div class="rb-check__body">
+              <div class="rb-check__head">
+                <span class="rb-check__label">{{ t.name }}</span>
+                {% if t.destructive %}{{ badge('destructive', 'error') }}{% endif %}
+                {% if not t.enabled %}{{ badge('off', 'inactive') }}{% endif %}
+              </div>
+              {% if t.description %}<span class="rb-check__detail rb-caption">{{ t.description }}</span>{% endif %}
+              <label class="rb-caption" style="display:flex;gap:.35rem;align-items:center;margin-top:.15rem">
+                <form hx-post="/area/tools/mcp/toggle-approval"
+                      hx-target="#group-content" hx-swap="innerHTML"
+                      hx-trigger="change from:find input[type=checkbox]">
+                  <input type="hidden" name="server" value="{{ s.name }}">
+                  <input type="hidden" name="tool" value="{{ t.name }}">
+                  <input type="checkbox" name="requires" {{ 'checked' if t.requires_approval }}
+                         aria-label="Require approval for {{ t.name }}">
+                </form>
+                require approval
+              </label>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <span class="rb-check__detail rb-caption">No tools discovered. Test or Refresh to discover.</span>
+        {% endif %}
+
+        <div class="rb-check__actions">
+          <form hx-post="/area/tools/mcp/test" hx-target="#group-content" hx-swap="innerHTML">
+            <input type="hidden" name="name" value="{{ s.name }}">
+            <button class="rb-btn" type="submit">Test</button>
+          </form>
+          <form hx-post="/area/tools/mcp/refresh" hx-target="#group-content" hx-swap="innerHTML">
+            <input type="hidden" name="name" value="{{ s.name }}">
+            <button class="rb-btn" type="submit">Refresh</button>
+          </form>
+          <a class="rb-btn" href="/area/tools/mcp/edit?name={{ s.name }}">Edit</a>
+          <form hx-post="/area/tools/mcp/delete" hx-target="#group-content" hx-swap="innerHTML"
+                hx-confirm="Remove server '{{ s.name }}' and all its tool config?">
+            <input type="hidden" name="name" value="{{ s.name }}">
+            <button class="rb-btn rb-btn--danger" type="submit">Delete</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <p class="rb-caption">No MCP servers configured. Click “Add Server” to connect one.</p>
+    {% endfor %}
+  </div>
+
+  <a class="rb-btn" href="/area/tools/mcp/diagnostics">Diagnostics (masked)</a>
+</section>

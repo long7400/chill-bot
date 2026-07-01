@@ -1,0 +1,183 @@
+{# Accounts sub-tab — Phase 3c ruled-density: GitHub (PAT), Google
+   (Gmail+Calendar combined OAuth), X (credentials + status). Credential
+   config renders as ruled rows (label-left / control-right) under provider
+   bands instead of nested card stacks (DESIGN §3). Button hierarchy: every
+   Save / Upload / Authenticate is the non-orange workhorse --secondary;
+   Check / Re-authenticate / disabled Authenticate are default; Clear is
+   --danger — orange no longer appears on every Save (audit #4). Secrets
+   masked-sentinel only (S3); GitHub fingerprint from resolve_github_token
+   (never .value); token/credentials paths render as basenames. X
+   Authenticate is DISABLED; x_tool's OAuth callback never validates `state`
+   (red-team #14); fix is a follow-up. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+{# Toggle form: a hidden name + a checkbox whose change submits. Kept as a
+   bare form (no .rb-row) so it can be embedded inline inside a label next
+   to its caption (Gmail / Calendar / X). hx-trigger / hx-target / hx-swap
+   and the hidden name are preserved exactly. #}
+{% macro toggle(name, checked, label) -%}
+<form hx-post="/area/tools/accounts/toggle"
+      hx-target="#group-content" hx-swap="innerHTML"
+      hx-trigger="change from:find input[type=checkbox]">
+  <input type="hidden" name="name" value="{{ name }}">
+  <input type="checkbox" name="enabled" {{ 'checked' if checked }} aria-label="Enable {{ label }}">
+</form>
+{%- endmacro %}
+
+<section class="rb-group">
+  <header class="rb-group__head"><h2 class="rb-headline">Accounts</h2></header>
+  <p class="rb-caption">Connect GitHub, Google, and X accounts used by tools.</p>
+
+  {# ── GitHub ─────────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title">GitHub</h3>
+    {% if github.available %}
+      {% if github.connected %}<span class="rb-badge rb-badge--ok">Connected</span>
+      {% elif github.has_secret %}<span class="rb-badge rb-badge--inactive">Token saved · recheck</span>
+      {% else %}<span class="rb-badge rb-badge--inactive">Not connected</span>{% endif %}
+      {% if github.anonymous_ok %}<span class="rb-badge">anonymous OK</span>{% endif %}
+      {% if github.user %}<span class="rb-caption">{{ github.user }} · {{ github.source }}</span>{% endif %}
+      {% if github.settings_message %}<span class="rb-caption">{{ github.settings_message }}</span>{% endif %}
+
+      <form class="rb-row" hx-post="/area/tools/accounts/github/save" hx-target="#group-content" hx-swap="innerHTML">
+        <span class="rb-row__label">Personal Access Token</span>
+        <div class="rb-row__control">
+          <span class="rb-row__hint">{{ github.source_label if github.has_secret else 'Not saved' }}{% if github.fingerprint %} · {{ github.fingerprint }}{% endif %}</span>
+          <input class="rb-input" type="password" name="value" placeholder="Paste a PAT to replace" autocomplete="off">
+        </div>
+        <div class="rb-row__action">
+          <button class="rb-btn rb-btn--secondary" type="submit">Save</button>
+        </div>
+      </form>
+      {% if github.has_secret %}
+      <form class="rb-row" hx-post="/area/tools/accounts/github/clear" hx-target="#group-content" hx-swap="innerHTML"
+            onsubmit="return confirm('Clear the saved GitHub token?')">
+        <span class="rb-row__label">Saved token</span>
+        <span class="rb-row__value rb-caption">Removes the stored PAT.</span>
+        <div class="rb-row__action">
+          <button class="rb-btn rb-btn--danger" type="submit">Clear</button>
+        </div>
+      </form>
+      {% endif %}
+      <form class="rb-row" hx-post="/area/tools/accounts/github/check" hx-target="#group-content" hx-swap="innerHTML">
+        <span class="rb-row__label">Connection check</span>
+        <span class="rb-row__value rb-caption">Verifies the current token against the GitHub API.</span>
+        <div class="rb-row__action">
+          <button class="rb-btn" type="submit">Check</button>
+        </div>
+      </form>
+    {% else %}
+      <div class="rb-row">
+        <span class="rb-row__label">GitHub</span>
+        <span class="rb-row__value rb-caption rb-flash rb-flash--error">Could not check GitHub: {{ github.error }}</span>
+      </div>
+    {% endif %}
+  </div>
+
+  {# ── Google (Gmail + Calendar) ──────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Google (Gmail + Calendar)</h3>
+    {% if google.gmail_status == 'valid' and google.calendar_status == 'valid' %}
+      <span class="rb-badge rb-badge--ok">Connected</span>
+    {% elif google.has_credentials_file %}
+      <span class="rb-badge rb-badge--inactive">Authenticate required</span>
+    {% else %}
+      <span class="rb-badge rb-badge--inactive">Not configured</span>
+    {% endif %}
+    <span class="rb-caption">Gmail: {{ google.gmail_status }}{% if google.gmail_detail %}, {{ google.gmail_detail }}{% endif %} · Calendar: {{ google.calendar_status }}{% if google.calendar_detail %}, {{ google.calendar_detail }}{% endif %}</span>
+
+    <div class="rb-row rb-row--block">
+      <span class="rb-row__label">Tool access</span>
+      <div class="rb-row__control">
+        <div class="rb-check__actions">
+          <label class="rb-caption">{{ toggle('gmail', google.gmail_enabled, 'Gmail') }} Gmail</label>
+          <label class="rb-caption">{{ toggle('calendar', google.calendar_enabled, 'Calendar') }} Calendar</label>
+        </div>
+      </div>
+    </div>
+
+    <form class="rb-row" hx-post="/area/tools/accounts/google/upload"
+          hx-target="#group-content" hx-swap="innerHTML" hx-encoding="multipart/form-data">
+      <span class="rb-row__label">credentials.json</span>
+      <div class="rb-row__control">
+        <span class="rb-row__hint">{{ 'uploaded' if google.has_credentials_file else 'not uploaded' }}</span>
+        <input class="rb-input" type="file" name="file" accept=".json,application/json">
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Upload</button>
+      </div>
+    </form>
+
+    <form class="rb-row" hx-post="/area/tools/accounts/google/auth" hx-target="#group-content" hx-swap="innerHTML"
+          hx-confirm="This opens a browser to complete Google sign-in on this machine. Continue?">
+      <span class="rb-row__label">Sign-in</span>
+      <span class="rb-row__value rb-caption">Opens a browser to complete Google consent on this machine.</span>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Authenticate Google</button>
+      </div>
+    </form>
+    <form class="rb-row" hx-post="/area/tools/accounts/google/reauth" hx-target="#group-content" hx-swap="innerHTML"
+          hx-confirm="Re-authenticate? Existing Gmail + Calendar tokens will be removed first.">
+      <span class="rb-row__label">Re-authenticate</span>
+      <span class="rb-row__value rb-caption">Removes existing Gmail + Calendar tokens first, then re-runs consent.</span>
+      <div class="rb-row__action">
+        <button class="rb-btn" type="submit">Re-authenticate</button>
+      </div>
+    </form>
+    <div class="rb-row">
+      <span class="rb-row__label">Cloud account</span>
+      <span class="rb-row__value rb-caption">Data leaves this machine.</span>
+    </div>
+  </div>
+
+  {# ── X (Twitter) ────────────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title">X (Twitter)</h3>
+    <div class="rb-row rb-row--block">
+      <span class="rb-row__label">Tool access</span>
+      <div class="rb-row__control">
+        <div class="rb-check__actions">
+          <label class="rb-caption">{{ toggle('x', x.x_enabled, 'X') }} X</label>
+          {% if x.username %}<span class="rb-badge rb-badge--ok">@{{ x.username }}</span>
+          {% elif x.status == 'valid' %}<span class="rb-badge rb-badge--ok">Connected</span>
+          {% elif x.has_credentials %}<span class="rb-badge rb-badge--inactive">Authenticate required</span>
+          {% else %}<span class="rb-badge rb-badge--inactive">Not configured</span>{% endif %}
+        </div>
+        <span class="rb-caption">Status: {{ x.status }}{% if x.detail %}, {{ x.detail }}{% endif %}</span>
+      </div>
+    </div>
+
+    <div class="rb-row">
+      <span class="rb-row__label">Client ID</span>
+      <div class="rb-row__control">
+        <span class="rb-row__hint">{{ x.client_id.source_label if x.client_id.has_secret else 'Not saved' }}{% if x.client_id.fingerprint %} · {{ x.client_id.fingerprint }}{% endif %}</span>
+        <input class="rb-input" type="password" name="client_id" form="x-save" placeholder="Paste Client ID to replace" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row">
+      <span class="rb-row__label">Client Secret</span>
+      <div class="rb-row__control">
+        <span class="rb-row__hint">{{ x.client_secret.source_label if x.client_secret.has_secret else 'Not saved' }}{% if x.client_secret.fingerprint %} · {{ x.client_secret.fingerprint }}{% endif %}</span>
+        <input class="rb-input" type="password" name="client_secret" form="x-save" placeholder="Paste Client Secret to replace" autocomplete="off">
+      </div>
+    </div>
+    <form class="rb-row" id="x-save" hx-post="/area/tools/accounts/x/save" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">X credentials</span>
+      <span class="rb-row__value rb-caption">Saves both Client ID and Client Secret entered above.</span>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save credentials</button>
+      </div>
+    </form>
+
+    <div class="rb-row">
+      <span class="rb-row__label">Authenticate</span>
+      <div class="rb-row__control">
+        <button class="rb-btn" type="button" disabled
+                title="X OAuth callback doesn't validate state yet (security fix pending). Authenticate via the existing flow for now.">Authenticate (pending fix)</button>
+        <span class="rb-caption">X OAuth connect is deferred pending a state-validation fix (red-team #14).</span>
+      </div>
+    </div>
+  </div>
+</section>

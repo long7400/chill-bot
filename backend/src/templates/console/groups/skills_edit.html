@@ -1,0 +1,84 @@
+{# Skill create/edit editor. Swaps into #group-content over the list. Name is
+   fixed (readonly) on edit. Live token estimate mirrors estimate_text_tokens
+   (len // 4) via Alpine x-model on the instructions.
+   Phase 3c: editor fields converted from .rb-field card-stack to .rb-row ruled
+   rows (label | control | action). Save skill -> --secondary (workhorse, not
+   orange). "Cancel" and "Back to skills" are nav -> default rb-btn (not
+   primary). x-data/x-model/x-text bindings and the forceescape quote-encoding
+   (H1) are preserved verbatim. #}
+{# forceescape: tojson is unsafe inside a double-quoted attribute when the text
+   contains a " (it would terminate the attribute). Entities decode before Alpine
+   evaluates x-data, so the binding stays intact for any operator-authored text. #}
+<section class="rb-group"
+         x-data="{ text: {{ editor.instructions|tojson|forceescape }} }">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">{{ 'Edit skill' if editor.editing else 'New skill' }}</h2>
+    <div class="rb-group__actions">
+      <a class="rb-btn" href="/area/tools/skills">Cancel</a>
+    </div>
+  </header>
+
+  {% if editor.not_found %}
+  <div class="rb-flash rb-flash--error" role="status">Skill "{{ editor.name }}" was not found.</div>
+  <a class="rb-btn" href="/area/tools/skills">Back to skills</a>
+  {% else %}
+  <form class="rb-rows" hx-post="/area/tools/skills/save"
+        hx-target="#group-content" hx-swap="innerHTML">
+    <input type="hidden" name="editing" value="{{ 'on' if editor.editing else '' }}">
+
+    <h3 class="rb-section__title">Identity</h3>
+    <div class="rb-row">
+      <span class="rb-row__label">Name</span>
+      <div class="rb-row__control">
+        <input id="skill-name" class="rb-input" name="name" value="{{ editor.name }}"
+               {{ 'readonly' if editor.editing else '' }}
+               placeholder="snake_case identifier" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row">
+      <span class="rb-row__label">Display name</span>
+      <div class="rb-row__control">
+        <input id="skill-display" class="rb-input" name="display_name"
+               value="{{ editor.display_name }}" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row">
+      <span class="rb-row__label">Icon</span>
+      <div class="rb-row__control">
+        <select id="skill-icon" class="rb-input" name="icon">
+          {% for ic in editor.icon_options %}
+          <option value="{{ ic }}" {{ 'selected' if ic == editor.icon }}>{{ ic }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <h3 class="rb-section__title">Details</h3>
+    <div class="rb-row">
+      <span class="rb-row__label">Description</span>
+      <div class="rb-row__control">
+        <input id="skill-desc" class="rb-input" name="description"
+               value="{{ editor.description }}" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row">
+      <span class="rb-row__label">Tags</span>
+      <div class="rb-row__control">
+        <span class="rb-caption">Comma-separated</span>
+        <input id="skill-tags" class="rb-input" name="tags" value="{{ editor.tags }}" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row rb-row--block">
+      <span class="rb-row__label">Instructions</span>
+      <div class="rb-row__control">
+        <textarea id="skill-instructions" class="rb-input" name="instructions" rows="12"
+                  x-model="text" placeholder="Skill body injected into the prompt">{{ editor.instructions }}</textarea>
+        <span class="rb-caption" x-text="'~' + Math.floor((text||'').length/4) + ' tokens'">~{{ editor.token_estimate }} tokens</span>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save skill</button>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+</section>

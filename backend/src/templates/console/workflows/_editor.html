@@ -1,0 +1,90 @@
+{# Workflow editor (Phase 7a), basic authoring. The engine auto-derives steps
+   from the prompts list (one per line). Visual step-builder (condition /
+   approval / subtask / notify), trigger wizard, webhook UI, and tools/skills/
+   model overrides are deferred (flagged). Root is #wf-main so Save (POST) swaps
+   back to the list + live via outerHTML; Cancel is a boosted link to the list.
+   Phase 3a ruled density: editor fields render as .rb-row ruled rows (label |
+   control | action, divide-y) instead of card-stacked .rb-field blocks. Save /
+   Create is the non-orange --secondary workhorse (orange is reserved for the
+   list view's single "+ New workflow" affordance). #}
+<div id="wf-main">
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">{{ 'Edit workflow' if not is_new else 'New workflow' }}</h2>
+    <div class="rb-group__actions">
+      <a class="rb-btn" href="/area/workflows/main">Cancel</a>
+    </div>
+  </header>
+
+  {% if not_found %}
+  <div class="rb-flash rb-flash--error" role="status">Workflow “{{ task_id }}” was not found. It may have been deleted.</div>
+  <a class="rb-btn" href="/area/workflows/main">Back to workflows</a>
+  {% else %}
+  <form class="rb-rows" hx-post="/area/workflows/save" hx-target="#wf-main" hx-swap="outerHTML">
+    <input type="hidden" name="task_id" value="{{ task_id }}">
+
+    <div class="rb-row">
+      <label class="rb-row__label" for="wf-name">Name</label>
+      <div class="rb-row__control">
+        <input id="wf-name" class="rb-input" name="name" value="{{ name }}" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="rb-row">
+      <label class="rb-row__label" for="wf-icon">Icon</label>
+      <div class="rb-row__control">
+        <select id="wf-icon" class="rb-input" name="icon">
+          {% for ic in icons %}<option value="{{ ic }}" {{ 'selected' if ic == icon }}>{{ ic }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="rb-row">
+      <label class="rb-row__label" for="wf-desc">Description</label>
+      <div class="rb-row__control">
+        <input id="wf-desc" class="rb-input" name="description" value="{{ description }}" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="rb-row rb-row--block">
+      <label class="rb-row__label" for="wf-prompts">Prompts (one per line → ordered steps)</label>
+      <div class="rb-row__control">
+        <textarea id="wf-prompts" class="rb-input" name="prompts" rows="6"
+                  placeholder="Summarize today's news&#10;Then email the summary">{{ prompts_text }}</textarea>
+      </div>
+    </div>
+
+    <div class="rb-row rb-row--block">
+      <label class="rb-row__label" for="wf-sched">Schedule (optional)</label>
+      <div class="rb-row__control">
+        <input id="wf-sched" class="rb-input" name="schedule" value="{{ schedule }}" autocomplete="off"
+               placeholder="daily:09:00  or  0 9 * * *">
+        <span class="rb-row__hint">daily:HH:MM · weekly:DAY:HH:MM · interval:HOURS · interval_minutes:MINS · cron:EXPR · or a bare 5-field cron. Blank = manual runs only.</span>
+      </div>
+    </div>
+
+    <div class="rb-row rb-row--block">
+      <label class="rb-row__label" for="wf-mode">Safety mode</label>
+      <div class="rb-row__control">
+        <select id="wf-mode" class="rb-input" name="safety_mode">
+          {% for m in ['block', 'approve', 'allow_all'] %}
+          <option value="{{ m }}" {{ 'selected' if m == safety_mode }}>{{ m }}</option>
+          {% endfor %}
+        </select>
+        <span class="rb-row__hint">block = no action tools · approve = pause for a human approval · allow_all = run freely (incl. shell).</span>
+      </div>
+    </div>
+
+    <div class="rb-row">
+      <span class="rb-row__label">Enabled</span>
+      <div class="rb-row__control">
+        <label class="rb-check__label"><input type="checkbox" name="enabled" {{ 'checked' if enabled }} aria-label="Enabled"> Run on schedule</label>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">{{ 'Save changes' if not is_new else 'Create workflow' }}</button>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+</section>
+</div>

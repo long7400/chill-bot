@@ -1,0 +1,20 @@
+{# Providers sub-tab content (Phase 5a). Custom-endpoint CRUD + Codex device
+   login are deferred (flagged) to a follow-up slice. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<p class="rb-caption">
+  API keys are stored in the OS keyring when available. Cloud providers send data
+  off this machine.
+</p>
+
+<div class="rb-rows">
+  <h3 class="rb-section__title">Cloud providers</h3>
+  {% for p in providers %}
+    {% include "console/groups/_provider_key_row.html" %}
+  {% endfor %}
+
+  <h3 class="rb-section__title">Local runtime</h3>
+  {% include "console/groups/_provider_ollama.html" %}
+</div>

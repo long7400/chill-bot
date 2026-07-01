@@ -1,0 +1,47 @@
+{# Persistent health ribbon (Phase 2 MONITOR). Body-level + hx-preserve so it
+   survives boosted rail navigation (mirrors the #toasts pattern validated across
+   Option-D body swaps): the whole bar is kept across a swap while #status-pills
+   keeps polling /status). #status-pills is the swap target for the 30s poll +
+   Refresh; the app name + actions are static chrome. The diagnosis slot lives
+   in #console (shell.html) so a loaded modal resets on nav instead of persisting
+   inside the preserved bar. #}
+<header id="status-bar" class="rb-status-bar" hx-preserve
+       aria-label="System health ribbon">
+  {# Off-canvas rail toggle (Phase 5). Hidden on desktop (CSS), revealed ≤860px.
+     Lives in the preserved ribbon so it never re-renders; its open/closed state
+     lives on <body class="rb-drawer-open">, which survives boosted nav. aria-expanded
+     is managed by the base.html listener. #}
+  <button id="rail-toggle" class="rb-rail-toggle" type="button"
+          aria-expanded="false" aria-controls="rail"
+          aria-label="Toggle navigation menu">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
+         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <line x1="4" y1="7" x2="20" y2="7"></line>
+      <line x1="4" y1="12" x2="20" y2="12"></line>
+      <line x1="4" y1="17" x2="20" y2="17"></line>
+    </svg>
+  </button>
+
+  <span class="rb-display">{{ app_name }}</span>
+
+  <div id="status-pills" class="rb-status-pills" role="status"
+       aria-live="polite" aria-label="System health"
+       hx-get="/status" hx-trigger="load delay:300ms, every 30s" hx-swap="innerHTML">
+    {% include "console/_status_pills.html" %}
+  </div>
+
+  <div class="rb-status-actions">
+    <button class="rb-btn rb-btn--ghost" type="button"
+            hx-get="/status" hx-target="#status-pills" hx-swap="innerHTML">
+      Refresh
+    </button>
+    <button class="rb-btn rb-btn--primary" type="button"
+            hx-get="/diagnosis" hx-target="#diag-slot" hx-swap="innerHTML">
+      Run diagnosis
+    </button>
+  </div>
+
+  {# Drawer scrim (Phase 5). Fixed full-viewport overlay behind the drawer; click
+     or Esc closes. position:fixed takes it out of the ribbon's flex row. #}
+  <div id="rail-backdrop" class="rb-rail-backdrop" aria-hidden="true"></div>
+</header>

@@ -1,0 +1,28 @@
+{# Rail links, grouped 7→5 (Phase 3a): 3 flat top-level links + 2 nested
+   groups (Connections, Agent Capabilities). Every area slug stays a reachable
+   link; AREAS (routing) is unchanged. Active marker is server-rendered; the
+   body hx-boost swaps the page on click, href keeps it usable without JS. #}
+{% for entry in rail_groups %}
+  {% if entry.slug is defined %}
+  <a class="rb-rail__link{% if entry.slug == active %} rb-rail__link--active{% endif %}"
+     {% if entry.slug == active %}aria-current="page"{% endif %}
+     accesskey="{{ area_accesskeys[entry.slug] }}"
+     href="/area/{{ entry.slug }}">
+    <span class="rb-rail__label">{{ entry.label }}</span>
+    <span class="rb-rail__key" aria-hidden="true">{{ area_accesskeys[entry.slug] }}</span>
+  </a>
+  {% else %}
+  <div class="rb-rail__group">
+    <span class="rb-rail__group-label">{{ entry.label }}</span>
+    {% for slug, title in entry.links %}
+    <a class="rb-rail__link rb-rail__link--nested{% if slug == active %} rb-rail__link--active{% endif %}"
+       {% if slug == active %}aria-current="page"{% endif %}
+       accesskey="{{ area_accesskeys[slug] }}"
+       href="/area/{{ slug }}">
+      <span class="rb-rail__label">{{ title }}</span>
+      <span class="rb-rail__key" aria-hidden="true">{{ area_accesskeys[slug] }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}

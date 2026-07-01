@@ -1,0 +1,34 @@
+{# Utilities sub-tab — Phase 3c ruled-density: per-tool enable toggles for the
+   productivity tools. Stays a toggle list (.rb-check-list / .rb-check); only
+   button ranks normalize: Enable (the affirmative action) is the --secondary
+   workhorse, Disable is the default border button — orange no longer appears
+   on every row (audit #4 de-overload). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head"><h2 class="rb-headline">Utilities</h2></header>
+  <p class="rb-caption">Lightweight productivity tools available to the assistant. {{ enabled_count }}/{{ available_count }} enabled.</p>
+
+  <div class="rb-check-list">
+  {% for t in tools %}
+    <div class="rb-check">
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ t.display }}</span>
+          <span class="rb-badge{% if t.enabled %} rb-badge--info{% endif %}">{{ 'on' if t.enabled else 'off' }}</span>
+        </div>
+        <span class="rb-check__detail rb-caption">{{ t.description }}</span>
+      </div>
+      <form hx-post="/area/system/utilities/toggle" hx-target="#group-content" hx-swap="innerHTML">
+        <input type="hidden" name="tool" value="{{ t.name }}">
+        <input type="hidden" name="enabled" value="{{ 'off' if t.enabled else 'on' }}">
+        <button class="rb-btn{% if not t.enabled %} rb-btn--secondary{% endif %}" type="submit">{{ 'Disable' if t.enabled else 'Enable' }}</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="rb-caption">No utility tools loaded.</p>
+  {% endfor %}
+  </div>
+</section>

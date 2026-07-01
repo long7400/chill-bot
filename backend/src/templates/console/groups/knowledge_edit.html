@@ -1,0 +1,86 @@
+{# Entity editor (Phase 6d). Swaps into #group-content over the graph. The graph
+   re-renders with the edited node on Save/Delete (the route returns the full
+   knowledge fragment). Archive/activate/supersede audit actions are deferred.
+   Phase 3c ruled-density: form fields render as .rb-row ruled rows
+   (label | control | action); Save entity is --secondary (workhorse), the
+   not-found Back-to-graph and header Cancel are default nav links, Delete is
+   --danger. Orange no longer appears on Save. #}
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">{{ 'Edit entity' if not editor.not_found else 'Entity' }}</h2>
+    <div class="rb-group__actions">
+      <a class="rb-btn" href="/area/knowledge-memory/knowledge">Cancel</a>
+    </div>
+  </header>
+
+  {% if editor.not_found %}
+  <div class="rb-flash rb-flash--error" role="status">Entity "{{ editor.entity_id }}" was not found.</div>
+  <div class="rb-rows">
+    <div class="rb-row">
+      <span class="rb-row__label">Back to graph</span>
+      <span class="rb-row__value">Return to the knowledge graph.</span>
+      <div class="rb-row__action">
+        <a class="rb-btn" href="/area/knowledge-memory/knowledge">Back to graph</a>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <form class="rb-rows" hx-post="/area/knowledge-memory/knowledge/edit"
+        hx-target="#group-content" hx-swap="innerHTML">
+    <input type="hidden" name="entity" value="{{ editor.entity_id }}">
+
+    <h3 class="rb-section__title">Entity fields</h3>
+    <div class="rb-row">
+      <label class="rb-row__label" for="ent-subject">Subject</label>
+      <div class="rb-row__control">
+        <input id="ent-subject" class="rb-input" name="subject" value="{{ editor.subject }}" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row">
+      <label class="rb-row__label" for="ent-type">Type</label>
+      <div class="rb-row__control">
+        <select id="ent-type" class="rb-input" name="entity_type">
+          <option value="">-</option>
+          {% for t in editor.valid_types %}
+          <option value="{{ t }}" {{ 'selected' if t == editor.entity_type }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="rb-row rb-row--block">
+      <label class="rb-row__label" for="ent-desc">Description</label>
+      <div class="rb-row__control">
+        <textarea id="ent-desc" class="rb-input" name="description" rows="8" required>{{ editor.description }}</textarea>
+      </div>
+    </div>
+    <div class="rb-row">
+      <label class="rb-row__label" for="ent-aliases">Aliases</label>
+      <div class="rb-row__control">
+        <input id="ent-aliases" class="rb-input" name="aliases" value="{{ editor.aliases }}" autocomplete="off">
+      </div>
+    </div>
+    <div class="rb-row">
+      <label class="rb-row__label" for="ent-tags">Tags</label>
+      <div class="rb-row__control">
+        <input id="ent-tags" class="rb-input" name="tags" value="{{ editor.tags }}" autocomplete="off">
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save entity</button>
+      </div>
+    </div>
+  </form>
+
+  <form class="rb-rows" hx-post="/area/knowledge-memory/knowledge/delete"
+        hx-target="#group-content" hx-swap="innerHTML"
+        hx-confirm="Delete this entity? Its relations are removed too. This cannot be undone.">
+    <input type="hidden" name="entity" value="{{ editor.entity_id }}">
+    <div class="rb-row">
+      <span class="rb-row__label">Delete entity</span>
+      <span class="rb-row__value">Removes the entity and its relations. This cannot be undone.</span>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--danger" type="submit">Delete entity</button>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+</section>

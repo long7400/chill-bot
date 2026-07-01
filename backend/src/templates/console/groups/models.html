@@ -1,0 +1,74 @@
+{# Models sub-tab (Phase 5b, Phase 3a ruled-density): default brain model +
+   context window + catalog refresh. Image/video/vision defaults + the full
+   catalog browser are deferred. Config selectors render as ruled rows
+   (label-left / control-right / action), not card stacks (DESIGN §3). Button
+   hierarchy: both Saves are --secondary (workhorse, non-orange), Refresh
+   catalog is the default border button (a periodic secondary action) — orange
+   is not warranted on a pure config form, so this view has zero primaries.
+   Policy-aware selectable logic for the context options (local vs cloud) is
+   preserved verbatim, as is the hidden kind field and catalog-refresh trigger. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+{% set ctx_opts = context.cloud_options if context.policy_kind == 'provider' else context.local_options %}
+
+<p class="rb-caption">
+  Choose the default model and context window. A wider model browser lands later.
+</p>
+
+<div class="rb-rows">
+  <h3 class="rb-section__title">Default model</h3>
+  <form class="rb-row"
+        hx-post="/area/models-providers/models/set-model"
+        hx-target="#group-content" hx-swap="innerHTML">
+    <span class="rb-row__label">Default model (brain)</span>
+    <div class="rb-row__control">
+      <select class="rb-input" name="model">
+        {% for m in model_options %}
+        <option value="{{ m }}" {{ 'selected' if m == current_model }}>{{ m }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="rb-row__action">
+      <button class="rb-btn rb-btn--secondary" type="submit">Save</button>
+    </div>
+  </form>
+
+  <h3 class="rb-section__title">Context window</h3>
+  <form class="rb-row"
+        hx-post="/area/models-providers/models/set-context"
+        hx-target="#group-content" hx-swap="innerHTML">
+    <input type="hidden" name="kind" value="{{ 'cloud' if context.policy_kind == 'provider' else 'local' }}">
+    <span class="rb-row__label">Context window</span>
+    <div class="rb-row__control">
+      <select class="rb-input" name="size">
+        {% if context.user_cap not in ctx_opts %}
+        <option value="{{ context.user_cap }}" selected>{{ context.user_cap }}</option>
+        {% endif %}
+        {% for s in ctx_opts %}
+        <option value="{{ s }}" {{ 'selected' if s == context.user_cap }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+      <span class="rb-caption">effective {{ context.effective }} · native max {{ context.native_max or '-' }}</span>
+    </div>
+    <div class="rb-row__action">
+      <button class="rb-btn rb-btn--secondary" type="submit">Save</button>
+    </div>
+  </form>
+
+  <h3 class="rb-section__title">Model catalog</h3>
+  <form class="rb-row"
+        hx-post="/area/models-providers/models/refresh-catalog"
+        hx-target="#group-content" hx-swap="innerHTML">
+    <span class="rb-row__label">Model catalog</span>
+    <span class="rb-row__value rb-caption">{{ 'Refreshing…' if catalog.running else 'Idle' }}</span>
+    <div class="rb-row__action">
+      <button class="rb-btn" type="submit">Refresh catalog</button>
+    </div>
+  </form>
+</div>
+
+<p class="rb-caption">
+  Image / video / vision model defaults land in a follow-up slice.
+</p>

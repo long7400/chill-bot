@@ -1,0 +1,1377 @@
+/* ==========================================================================
+   Row-Bot admin console — design tokens (single source of CSS truth).
+
+   Semantic-token layer (DESIGN.md §2): --surface / --content / --accent /
+   --state-* / --border / --focus / --graph-* carry the dark values and are the
+   source of truth. The legacy --rb-* names below alias them (same values) so
+   existing class references keep resolving during the per-component migration.
+   Dark-only; a future [data-theme="light"] block overrides only these vars,
+   never the call sites. Status colors appear only on state.
+   ========================================================================== */
+
+:root {
+  /* ── Semantic layer (target architecture — DESIGN.md §2) ────────────────
+     Source of truth. Old --rb-* names alias these; do not add new refs to the
+     legacy names. A [data-theme="light"] override re-points only these. */
+
+  /* Surface ladder — 4 tiers (~6% lightness each) give ruled sections
+     contrast without card boxes. Phase 3 wires these into components. */
+  --surface:        #0e1116;   /* page bg */
+  --surface-0:      #13171c;   /* rail, 1 step below content */
+  --surface-1:      #161a20;   /* panels, config rows, readiness cards */
+  --surface-2:      #1c2128;   /* inputs, nested depth, ribbon cells */
+
+  /* Content */
+  --content:        #c4ccd6;   /* body + value ink */
+  --content-strong: #ffffff;   /* headings, active rail label */
+  --content-muted:  #9aa3ad;   /* captions, helpers (still ≥4.5:1) */
+
+  /* Identity accent — One Voice Rule: ≤10% of any screen */
+  --accent:         #FF6A00;
+  --accent-hover:   #E55F00;
+  --accent-rgb:     255, 106, 0;
+
+  /* Borders / dividers — hairlines as whisper, not cage */
+  --border:        #2a3038;
+  --border-soft:   rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  /* Focus — WCAG 2.4.11: solid (≥3:1), ≥2px perimeter, never alpha */
+  --focus:         #FF6A00;
+
+  /* State — status ONLY, never decoration */
+  --state-good:    #21BA45;    /* healthy / ready / enabled */
+  --state-warn:    #FFB300;    /* degraded / warning / chat-only */
+  --state-bad:     #F04848;    /* error fill/border */
+  --state-bad-text:#FF6B6B;    /* error as TEXT on dark (AA ~5.6:1) */
+
+  /* Graph — data-viz disambiguation only (Phase 4 consumer) */
+  --graph-1:       #4FC3F7;    /* cyan */
+  --graph-2:       #FF8A65;    /* coral */
+
+  /* Mono value stack — DESIGN §3: numbers/values only, tabular figures */
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-value: 500 0.875rem/1.4 var(--font-mono);   /* right-aligned, tnum/zero on */
+
+  /* ── Legacy aliases — old --rb-* names → semantic vars (same dark values).
+     Preserved during the per-component migration (Phase 3+); add no new refs. */
+  --rb-signal-orange:        var(--accent);
+  --rb-signal-orange-rgb:    var(--accent-rgb);
+  --rb-signal-orange-hover:  var(--accent-hover);
+
+  --rb-ink-black:          var(--surface);
+  --rb-panel-surface:      var(--surface-1);
+  --rb-inner-surface:      var(--surface-2);
+  --rb-mist-grey:          var(--content-muted);
+  --rb-mist-grey-strong:   var(--content);
+
+  --rb-hairline:        var(--border);
+  --rb-hairline-light:  var(--border-soft);
+  --rb-hairline-strong: var(--border-strong);
+
+  --rb-live-green:      var(--state-good);
+  --rb-amber-signal:    var(--state-warn);
+  --rb-danger-red:      var(--state-bad);
+  --rb-danger-red-text: var(--state-bad-text);
+  --rb-cyan-accent:     var(--graph-1);
+  --rb-coral-accent:    var(--graph-2);
+
+  /* ── Typography (One Family Rule: Inter only, fixed rem scale) ───────── */
+  --rb-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --rb-font-display: 700 1.6rem/1.2 var(--rb-font-family);
+  --rb-font-headline: 500 1.25rem/1.3 var(--rb-font-family);
+  --rb-font-title: 500 1rem/1.4 var(--rb-font-family);
+  --rb-font-body: 400 0.875rem/1.5 var(--rb-font-family);
+  --rb-font-label: 500 0.75rem/1.4 var(--rb-font-family);
+  --rb-font-caption: 400 0.7rem/1.4 var(--rb-font-family);
+  --rb-tracking-display: 0.1em;   /* editorial-set, app-name/display only */
+  --rb-tracking-label: 0.01em;
+
+  /* ── Radii ────────────────────────────────────────────────────────────── */
+  --rb-radius-sm: 6px;            /* buttons, inputs */
+  --rb-radius-md: 8px;            /* inner panels */
+  --rb-radius-lg: 10px;           /* panel cards */
+  --rb-radius-pill: 999px;        /* badges */
+
+  /* ── Spacing scale (4pt base) ─────────────────────────────────────────── */
+  --rb-space-xs: 4px;
+  --rb-space-sm: 8px;
+  --rb-space-md: 16px;
+  --rb-space-lg: 24px;
+  --rb-space-xl: 32px;
+
+  /* ── Elevation (Shadow-Is-Structural Rule; No-Glass Rule) ────────────── */
+  /* Panel card: ambient lift + 1px hairline. */
+  --rb-shadow-panel: 4px 0 16px rgba(0, 0, 0, 0.45),
+                     -4px 0 16px rgba(0, 0, 0, 0.45),
+                     0 4px 12px rgba(0, 0, 0, 0.35);
+  /* Inner panel: tonal gradient + differential hairline + inset/ambient. */
+  --rb-shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.07),
+                     inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+                     0 3px 10px rgba(0, 0, 0, 0.35),
+                     0 1px 3px rgba(0, 0, 0, 0.2);
+  --rb-grad-inner: linear-gradient(180deg,
+                     rgba(255, 255, 255, 0.05) 0%,
+                     rgba(255, 255, 255, 0.015) 100%);
+  /* Skeleton shimmer: flat tonal layer, no shadow, never competes. */
+  --rb-skel-fill: rgba(255, 255, 255, 0.07);
+  /* Dropdown / popover: single ambient, escapes overflow:hidden parent. */
+  --rb-shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.5);
+
+  /* ── Structural literals (no semantic alias; Phase 3 reworks the inner edge) */
+  --rb-hairline-bottom: rgba(0, 0, 0, 0.15);   /* inner-panel bottom edge */
+}
+
+/* ==========================================================================
+   Base element rules — dark bg, Mist Grey Strong body, Inter fixed scale.
+   ========================================================================== */
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  color-scheme: dark;
+  /* WCAG 2.4.12 — anchor jumps / focus settling clear the sticky status bar.
+     The status bar becomes position: sticky in Phase 3; the value sizes that
+     bar (~40px) plus a small gap. Adjust when the sticky structure lands. */
+  scroll-padding-top: 3rem;
+}
+
+body {
+  margin: 0;
+  background: var(--rb-ink-black);
+  color: var(--rb-mist-grey-strong);
+  font: var(--rb-font-body);
+  /* The ribbon is now a body-level sibling of #console (Phase 2), so <body>
+     becomes the viewport-height flex column: the persistent ribbon takes its
+     natural height and #console fills the rest (no double-100vh scroll). #toasts
+     is position:fixed and stays out of the flow. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, .rb-display {
+  margin: 0;
+  font: var(--rb-font-display);
+  letter-spacing: var(--rb-tracking-display);
+  color: #fff;
+  text-wrap: balance;
+}
+
+h2, .rb-headline {
+  margin: 0;
+  font: var(--rb-font-headline);
+  color: var(--rb-mist-grey-strong);
+  text-wrap: balance;
+}
+
+h3, .rb-title {
+  margin: 0;
+  font: var(--rb-font-title);
+  color: var(--rb-mist-grey-strong);
+}
+
+.rb-caption {
+  font: var(--rb-font-caption);
+  color: var(--rb-mist-grey);        /* Whisper Caption Rule: still ≥4.5:1 */
+}
+
+.rb-label {
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  color: var(--rb-mist-grey-strong);
+}
+
+/* Mono value utility — DESIGN §3: right-aligned data values, tabular figures
+   so live-updating columns (health pills, metrics, run history) don't jitter
+   and a slashed zero tells 0 from O in timestamps/IDs. Applied per value cell
+   in Phase 2/3. */
+.rb-value {
+  font: var(--font-value);
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+}
+
+a {
+  color: var(--rb-signal-orange);
+  text-decoration: none;
+}
+a:hover { color: var(--rb-signal-orange-hover); }
+
+hr, .rb-separator {
+  border: 0;
+  border-top: 1px solid var(--rb-hairline-light);
+  margin: var(--rb-space-md) 0;
+}
+
+/* ==========================================================================
+   Surface primitives (elevation tokens made concrete). Component classes
+   (buttons/badges/rail/inputs) are layered on top in Phase 3.
+   ========================================================================== */
+
+.rb-panel {
+  background: var(--rb-panel-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-lg);
+  box-shadow: var(--rb-shadow-panel);
+  padding: var(--rb-space-md);
+  color: var(--rb-mist-grey-strong);
+}
+
+.rb-inner {
+  background: var(--rb-grad-inner), var(--rb-inner-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-top-color: var(--rb-hairline-strong);
+  border-bottom-color: var(--rb-hairline-bottom);
+  border-radius: var(--rb-radius-md);
+  box-shadow: var(--rb-shadow-inner);
+  padding: var(--rb-space-sm) var(--rb-space-sm);
+}
+
+.rb-skel {
+  background: var(--rb-skel-fill);
+  border-radius: var(--rb-radius-sm);
+  min-height: var(--rb-space-md);
+}
+
+/* Skeleton shimmer — reduced-motion alternative is instant (no animation). */
+@keyframes rb-skel-shimmer {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+.rb-skel--active { animation: rb-skel-shimmer 1.6s ease-in-out infinite; }
+
+/* ==========================================================================
+   Phase 3 components — shell layout, rail, status bar, buttons, modal.
+   Orange (signal-orange) appears only on: the primary button + the active rail
+   marker. Status colors appear only on the small status dots. Every status
+   indicator is text-labeled so color is never the sole carrier (Labeled-Color).
+   ========================================================================== */
+
+.rb-console {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.rb-shell-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ── Status bar (top) ─────────────────────────────────────────────────── */
+.rb-status-bar {
+  /* Body-level persistent ribbon (Phase 2): take its natural height in the
+     <body> flex column; never shrink. */
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--rb-space-md);
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  background: var(--rb-panel-surface);
+  border-bottom: 1px solid var(--rb-hairline);
+}
+.rb-status-bar .rb-display { font: var(--rb-font-title); color: #fff; letter-spacing: var(--rb-tracking-label); }
+
+.rb-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rb-space-xs);
+  flex: 1;
+  min-width: 0;
+}
+.rb-status-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--rb-space-sm);
+}
+/* The diagnosis slot is a flex item in the status bar, so it must drop out of
+   flow when idle (no phantom gaps). Show it only while its request is in flight
+   (aria-busy, skeleton) or once a modal is loaded. #diag-slot starts empty, so
+   neither state matches and it stays hidden. */
+.rb-diag-slot { display: none; }
+.rb-diag-slot[aria-busy="true"],
+.rb-diag-slot:has(> .rb-modal-backdrop) { display: block; }
+
+/* ── Loading layer (DESIGN §7 Loading States) ───────────────────────────
+   aria-busy + shape-matched skeletons on every HTMX swap target. The global
+   htmx:beforeRequest/afterRequest listener in base.html toggles aria-busy on
+   the resolved swap target; CSS reveals the skeleton / dim. No mid-content
+   spinners; the blanket prefers-reduced-motion block collapses the shimmer to a
+   static fill. Phase 1 wires #diag-slot + #status-pills; #group-content gets
+   aria-busy only (its submit button already dims via the .htmx-request rule,
+   and a shape-matched skeleton lands in Phase 3 with the ruled-density panels). */
+.rb-diag-skel {
+  display: none;
+  flex-direction: column;
+  gap: var(--rb-space-xs);
+  padding: var(--rb-space-md);
+  max-width: 520px;
+}
+.rb-diag-skel .rb-skel { height: 14px; }
+.rb-diag-skel .rb-skel:nth-child(2) { width: 85%; }
+.rb-diag-skel .rb-skel:nth-child(3) { width: 50%; }
+.rb-diag-slot[aria-busy="true"] .rb-diag-skel { display: flex; }
+.rb-status-pills[aria-busy="true"] { opacity: 0.55; }
+
+/* ── Pills (compact dot indicators; status color on the dot only) ─────── */
+.rb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rb-space-xs);
+  padding: 2px var(--rb-space-sm);
+  background: var(--rb-inner-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-pill);
+  font: var(--rb-font-label);
+}
+.rb-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rb-pill-color, var(--rb-mist-grey));
+  flex-shrink: 0;
+}
+.rb-pill__name {
+  color: var(--rb-mist-grey-strong);
+  white-space: nowrap;
+}
+
+/* ── Health ribbon (Phase 2 MONITOR) ────────────────────────────────────
+   The promoted status bar: an aggregate headline (left, F-pattern) + grouped,
+   click-to-drill cells. Each cell is an <a> with shape + colour + label so
+   colour is never the sole carrier of meaning (WCAG 1.4.1). State colour comes
+   from semantic tokens via the status modifier; no off-palette hex. The Status-
+   Only Rule holds: state colour appears only on the shape marker + headline
+   label, never on the cell fill. */
+.rb-ribbon__headline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rb-space-xs);
+  padding: 2px var(--rb-space-sm);
+  font: var(--rb-font-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rb-ribbon__headline-label { color: var(--marker, var(--rb-mist-grey-strong)); }
+.rb-ribbon__headline-note { color: var(--rb-mist-grey); font-weight: 400; }
+/* Headline level → marker token (colour + shape). */
+.rb-ribbon__headline--ready    { --marker: var(--state-good); }
+.rb-ribbon__headline--degraded { --marker: var(--state-warn); }
+.rb-ribbon__headline--down     { --marker: var(--state-bad); }
+
+.rb-ribbon__groups {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rb-space-xs);
+}
+
+.rb-health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rb-space-xs);
+  padding: 4px var(--rb-space-sm);   /* WCAG 2.5.8: ~24.8px hit area (was 2px → 20.8px) */
+  background: var(--rb-inner-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-sm);
+  font: var(--rb-font-label);
+  color: var(--rb-mist-grey-strong);
+  text-decoration: none;
+  transition: background 150ms ease-out, border-color 150ms ease-out;
+}
+.rb-health-pill:hover { background: rgba(255, 255, 255, 0.04); }   /* accent <=4% */
+.rb-health-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rb-health-pill__name { white-space: nowrap; }
+.rb-health-pill__count {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum' 1, 'zero' 1;   /* tabular figures — no column jitter */
+  color: var(--rb-mist-grey);
+}
+
+/* Shared status marker (headline + cells): shape + colour vary by status.
+   circle=ok · triangle=warn · diamond=error · ring=inactive. */
+.rb-ribbon__shape,
+.rb-health-pill__shape {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  background: var(--marker, var(--rb-mist-grey));
+}
+/* Cell status → marker token. */
+.rb-health-pill--ok       { --marker: var(--state-good); }
+.rb-health-pill--warn     { --marker: var(--state-warn); }
+.rb-health-pill--error    { --marker: var(--state-bad); }
+.rb-health-pill--inactive { --marker: var(--rb-mist-grey); }
+/* Status → shape. */
+.rb-ribbon__headline--ready .rb-ribbon__shape,
+.rb-health-pill--ok .rb-health-pill__shape { border-radius: 50%; }
+.rb-ribbon__headline--degraded .rb-ribbon__shape,
+.rb-health-pill--warn .rb-health-pill__shape {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);       /* triangle */
+}
+.rb-ribbon__headline--down .rb-ribbon__shape,
+.rb-health-pill--error .rb-health-pill__shape {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); /* diamond */
+}
+.rb-health-pill--inactive .rb-health-pill__shape {
+  width: 7px; height: 7px;
+  background: transparent;
+  border: 1.5px solid var(--marker);
+  border-radius: 50%;                                  /* ring */
+}
+
+/* ── Buttons — four-rank hierarchy (Phase 3a, DESIGN §5). Orange is reserved
+   for the single primary affordance per view (One Voice Rule); --secondary is
+   the non-orange workhorse (Save/Apply); the base .rb-btn is the standard
+   border button (toggles, secondary actions); --ghost is transparent (inline);
+   --danger is destructive. De-overloads the accent (audit #4). ──────────── */
+.rb-btn {
+  font: var(--rb-font-label);
+  padding: 6px var(--rb-space-md);
+  border-radius: var(--rb-radius-sm);
+  border: 1px solid var(--rb-hairline);
+  background: var(--rb-inner-surface);
+  color: var(--rb-mist-grey-strong);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.rb-btn:hover { border-color: var(--rb-hairline-strong); }
+.rb-btn--ghost { background: transparent; }
+.rb-btn--icon { padding: 2px var(--rb-space-sm); line-height: 1; font-size: 1.1rem; min-height: 24px; min-width: 24px; }   /* WCAG 2.5.8 target size */
+.rb-btn--primary {
+  background: var(--rb-signal-orange);
+  color: #1a0a00;          /* near-black on orange: ~6.7:1 contrast (WCAG AA+) */
+  border-color: var(--rb-signal-orange);
+  font-weight: 600;
+}
+.rb-btn--primary:hover {
+  background: var(--rb-signal-orange-hover);
+  border-color: var(--rb-signal-orange-hover);
+}
+/* Strong-secondary (#2 action): filled surface, emphasized border, non-orange.
+   The workhorse Save/Apply in config forms — present enough to find, quiet
+   enough not to compete with the one primary affordance per view. */
+.rb-btn--secondary {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--content-strong);
+  font-weight: 600;
+}
+.rb-btn--secondary:hover { border-color: var(--content-muted); }
+
+/* ── Left rail (active = orange left marker, the only rail orange) ────── */
+.rb-rail {
+  width: 220px;
+  flex-shrink: 0;
+  padding: var(--rb-space-md) var(--rb-space-sm);
+  background: var(--rb-ink-black);
+  border-right: 1px solid var(--rb-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rb-rail__link {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rb-space-sm);
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  border-radius: var(--rb-radius-sm);
+  border-left: 2px solid transparent;
+  color: var(--rb-mist-grey);
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+}
+.rb-rail__key {
+  margin-left: auto;
+  font-size: 0.65rem;
+  color: var(--content-muted);
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+.rb-rail__link:hover {
+  background: var(--rb-panel-surface);
+  color: var(--rb-mist-grey-strong);
+}
+.rb-rail__link--active {
+  color: #fff;
+  background: var(--rb-panel-surface);
+  border-left-color: var(--rb-signal-orange);
+}
+/* Nested rail groups (Phase 3a 7→5 regroup): a small-caps group label above
+   indented links. The active left-marker + indentation read as a sub-tree
+   without adding a new color (One Voice Rule preserved). */
+.rb-rail__group { display: flex; flex-direction: column; gap: 1px; margin-top: var(--rb-space-xs); }
+.rb-rail__group-label {
+  padding: var(--rb-space-sm) var(--rb-space-md) var(--rb-space-xs);
+  font: 600 0.65rem/1.4 var(--rb-font-family);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--content-muted);
+}
+.rb-rail__link--nested { padding-left: var(--rb-space-xl); }
+
+/* ── Content area ─────────────────────────────────────────────────────── */
+.rb-content {
+  flex: 1;
+  min-width: 0;
+  padding: var(--rb-space-lg);
+  overflow: auto;
+  /* Anchor jumps clear the sticky .rb-section-nav (Phase 3a). .rb-content is
+     the real scroll container (overflow:auto), so scroll-padding lives here —
+     not on html, whose 3rem value stayed dormant through Phase 2. */
+  scroll-padding-top: 3.5rem;
+}
+.rb-area-placeholder { max-width: 720px; }
+
+/* ── Diagnosis modal ──────────────────────────────────────────────────── */
+.rb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--rb-space-lg);
+  z-index: 100;
+}
+.rb-modal {
+  width: min(640px, 100%);
+  max-height: 80vh;
+  overflow: auto;
+}
+.rb-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--rb-space-md);
+}
+.rb-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-xs);
+}
+.rb-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rb-space-sm);
+  padding: var(--rb-space-sm);
+  background: var(--rb-inner-surface);
+  border-radius: var(--rb-radius-sm);
+}
+.rb-check__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-check__head {
+  display: flex;
+  align-items: center;
+  gap: var(--rb-space-sm);
+}
+.rb-check__name { font: var(--rb-font-title); color: var(--rb-mist-grey-strong); }
+.rb-check__label { font: var(--rb-font-label); color: var(--rb-mist-grey-strong); }
+/* Action cluster inside a check body (plugins/mcp/skills/accounts/etc.) — a
+   wrapped row of buttons. Formalized so call sites don't repeat inline flex. */
+.rb-check__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rb-space-xs); }
+.rb-check__detail { display: block; }
+
+/* ==========================================================================
+   Phase 4 components — overview readiness board (cards, events, next steps).
+   Status colors appear only on the small dots inside badges/checks; the card
+   surfaces stay neutral (no side-stripe accent — banned pattern). Orange
+   appears only on the progress bar + card "Open" links.
+   ========================================================================== */
+
+.rb-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-lg);
+  max-width: 1180px;
+}
+.rb-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--rb-space-md);
+}
+.rb-overview__columns {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: var(--rb-space-md);
+}
+@media (max-width: 880px) { .rb-overview__columns { grid-template-columns: 1fr; } }
+
+.rb-card {
+  background: var(--rb-panel-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-lg);
+  box-shadow: var(--rb-shadow-panel);
+  padding: var(--rb-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-sm);
+}
+.rb-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rb-space-sm);
+}
+.rb-card__title { font: var(--rb-font-title); color: #fff; }
+.rb-card__checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rb-card__check {
+  display: flex;
+  align-items: center;
+  gap: var(--rb-space-sm);
+  min-width: 0;
+}
+.rb-card__check-name {
+  font: var(--rb-font-label);
+  color: var(--rb-mist-grey-strong);
+  white-space: nowrap;
+}
+.rb-card__check-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.rb-card__open {
+  align-self: flex-start;
+  margin-top: var(--rb-space-xs);
+  font: var(--rb-font-label);
+  color: var(--rb-signal-orange);
+}
+.rb-card__open:hover { color: var(--rb-signal-orange-hover); }
+
+/* Badges: dot + label (color on the dot only, label stays high-contrast). */
+.rb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rb-space-xs);
+  padding: 2px var(--rb-space-sm);
+  border-radius: var(--rb-radius-pill);
+  border: 1px solid var(--rb-hairline-light);
+  background: var(--rb-inner-surface);
+  font: var(--rb-font-label);
+  color: var(--rb-mist-grey-strong);
+  white-space: nowrap;
+}
+
+/* Recent events table */
+.rb-events__table { width: 100%; border-collapse: collapse; }
+.rb-events__row td {
+  padding: var(--rb-space-xs) var(--rb-space-sm);
+  border-bottom: 1px solid var(--rb-hairline-light);
+  vertical-align: top;
+  text-align: left;
+}
+.rb-events__ts { white-space: nowrap; }
+.rb-events__level { white-space: nowrap; }
+.rb-events__msg { color: var(--rb-mist-grey-strong); word-break: break-word; }
+
+/* Next steps */
+.rb-nextsteps__list {
+  list-style: none;
+  margin: var(--rb-space-sm) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-xs);
+}
+.rb-nextsteps__item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--rb-space-xs) 0;
+  border-bottom: 1px solid var(--rb-hairline-light);
+}
+.rb-nextsteps__title { font: var(--rb-font-label); color: var(--rb-mist-grey-strong); }
+.rb-progress {
+  height: 6px;
+  background: var(--rb-inner-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-pill);
+  overflow: hidden;
+}
+.rb-progress__bar { display: block; height: 100%; background: var(--rb-signal-orange); }
+
+/* ==========================================================================
+   Phase 5 components — settings groups (sub-tabs, key rows, forms, flash).
+   Orange only on the active sub-tab marker + primary Save button + input focus.
+   ========================================================================== */
+
+.rb-group { display: flex; flex-direction: column; gap: var(--rb-space-md); max-width: 860px; }
+.rb-group__head h1 { margin-bottom: 0; }
+
+.rb-subtabs {
+  display: flex;
+  gap: var(--rb-space-xs);
+  border-bottom: 1px solid var(--rb-hairline);
+}
+.rb-subtab {
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  color: var(--rb-mist-grey);
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.rb-subtab:hover { color: var(--rb-mist-grey-strong); }
+.rb-subtab--active { color: #fff; border-bottom-color: var(--rb-signal-orange); }
+
+.rb-group__content { display: flex; flex-direction: column; gap: var(--rb-space-sm); }
+
+.rb-key-row {
+  background: var(--rb-panel-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-md);
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-xs);
+}
+.rb-key-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rb-space-sm);
+}
+.rb-key-row__name { font: var(--rb-font-title); color: #fff; }
+.rb-key-row__fields {
+  display: flex;
+  gap: var(--rb-space-xs);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rb-key-row__save { display: flex; gap: var(--rb-space-xs); flex: 1; min-width: 240px; }
+.rb-key-row__url { word-break: break-all; }
+
+/* ==========================================================================
+   Phase 3a — ruled-density config rows + section-nav + breadcrumbs.
+   Replaces the .rb-panel card-stack for dense settings: label-left /
+   value-or-control-right / action, separated by 1px dividers (divide-y)
+   instead of elevated cards (DESIGN §3 ruled density). .rb-panel stays for
+   templates not yet converted; removed in Phase 3c. Semantic tokens only.
+   ========================================================================== */
+
+.rb-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Small-caps group heading above a run of rows; the first one in a column
+   drops its top border so the section reads as a labeled band, not a cage. */
+.rb-section__title {
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  text-transform: uppercase;
+  color: var(--content-muted);
+  margin: var(--rb-space-md) 0 var(--rb-space-xs);
+  padding-top: var(--rb-space-sm);
+  border-top: 1px solid var(--border);
+}
+.rb-section__title:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+
+/* Three-column ruled row: label | control/value | action. The 1px top border
+   on every row after the first gives the divide-y rule without a wrapper. */
+.rb-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) 1fr auto;
+  gap: var(--rb-space-md);
+  align-items: center;
+  padding: var(--rb-space-sm) 0;
+}
+/* divide-y: any row that follows another row gets a 1px top border. Rows can
+   be <form> (submitting) or <div> (read-only), so :first-of-type is wrong
+   here — the adjacent-sibling selector is element-type-agnostic. The first
+   row after a .rb-section__title has no row predecessor, starting each band
+   clean. */
+.rb-row + .rb-row { border-top: 1px solid var(--border-soft); }
+.rb-row__label {
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  color: var(--content-strong);
+}
+.rb-row__hint {
+  display: block;
+  font: var(--rb-font-body);
+  color: var(--content-muted);
+  margin-top: 2px;
+}
+.rb-row__control { display: flex; flex-direction: column; gap: var(--rb-space-xs); min-width: 0; }
+.rb-row__control .rb-input { width: 100%; }
+.rb-row__value {
+  font: var(--font-value);
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+  color: var(--content);
+  word-break: break-word;
+}
+.rb-row__action { display: flex; gap: var(--rb-space-xs); align-items: center; }
+
+/* Stacked row: label sits above a full-width control (checkbox groups,
+   compound fields) — keeps ruled density without forcing a narrow column. */
+.rb-row--block {
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+.rb-row--block .rb-row__label { margin-bottom: var(--rb-space-xs); }
+
+/* ── Sticky section-nav: for long config areas (System), an in-page anchor
+   list that stays visible while scrolling. Opaque page-surface bg so content
+   scrolling beneath is hidden; scroll-padding-top on .rb-content clears it. ── */
+.rb-section-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rb-space-xs);
+  padding: var(--rb-space-xs) 0 var(--rb-space-sm);
+  margin-bottom: var(--rb-space-sm);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.rb-section-nav__link {
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  color: var(--content-muted);
+  padding: 2px var(--rb-space-sm);
+  border-radius: var(--rb-radius-sm);
+}
+.rb-section-nav__link:hover { color: var(--content-strong); background: var(--surface-1); }
+
+/* ── Breadcrumbs: placement trail that mitigates the rail 7→5 regroup's
+   spatial-memory cost — the operator always sees Console › area › subtab. ── */
+.rb-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rb-space-xs);
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  color: var(--content-muted);
+  margin-bottom: var(--rb-space-sm);
+}
+.rb-breadcrumbs__sep { color: var(--content-muted); opacity: 0.7; }
+.rb-breadcrumbs__current { color: var(--content-strong); }
+
+/* ── Dirty indicator (Phase 3c): a form with uncommitted edits shows a warn
+   dot beside its action cell. Never color-alone — the glyph carries the
+   meaning, the warn tint reinforces. Set/cleared by the base.html listener. ── */
+form[data-dirty] .rb-row__action::before {
+  content: "●";
+  color: var(--state-warn);
+  margin-right: var(--rb-space-xs);
+  font-size: 0.6em;
+  vertical-align: middle;
+}
+
+.rb-input {
+  flex: 1;
+  min-width: 180px;
+  background: var(--rb-inner-surface);
+  border: 1px solid var(--rb-hairline);
+  border-radius: var(--rb-radius-sm);
+  padding: 6px var(--rb-space-sm);
+  color: var(--rb-mist-grey-strong);
+  font: var(--rb-font-body);
+}
+.rb-input::placeholder { color: var(--rb-mist-grey); }
+.rb-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  /* WCAG 2.4.11: solid ring (≥3:1), never alpha. var(--focus) == #FF6A00. */
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.rb-btn--danger { color: var(--rb-danger-red-text); border-color: var(--rb-hairline); background: transparent; }
+.rb-btn--danger:hover { border-color: var(--rb-danger-red); }
+
+.rb-flash {
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  border-radius: var(--rb-radius-sm);
+  background: var(--rb-inner-surface);
+  font: var(--rb-font-label);
+}
+.rb-flash--ok { color: var(--rb-live-green); border: 1px solid rgba(33, 186, 69, 0.4); }
+.rb-flash--error { color: var(--rb-danger-red-text); border: 1px solid rgba(240, 72, 72, 0.4); } /* lightened red: AA ~6:1 on panel, ~5.6:1 on inner */
+
+/* ── Toast bus (DESIGN §7 Toast Bus) — global ambient feedback for the
+   "did my action land?" question. Surfaced via hx-swap-oob into a
+   hx-preserve'd #toasts stack that survives boosted navigation; inline .rb-flash
+   stays for field/form errors only. Severity is text-labeled (Success / Info /
+   Warning / Error) so color is never the sole carrier. Toasts are emitted by
+   POST responses only — GETs never carry hx-swap-oob (Option D invariant). ── */
+.rb-toast-stack {
+  position: fixed;
+  top: var(--rb-space-md);
+  right: var(--rb-space-md);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-sm);
+  max-width: min(420px, calc(100vw - 2 * var(--rb-space-md)));
+  pointer-events: none;            /* clicks pass through empty stack space */
+}
+.rb-toast {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--rb-space-sm);
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  background: var(--rb-panel-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-left: 3px solid var(--rb-hairline-strong);
+  border-radius: var(--rb-radius-md);
+  box-shadow: var(--rb-shadow-popover);
+  font: var(--rb-font-label);
+  color: var(--rb-mist-grey-strong);
+  animation: rb-toast-in 200ms cubic-bezier(0.16, 1, 0.3, 1); /* ease-out-quart */
+}
+.rb-toast--ok    { border-left-color: var(--rb-live-green); }
+.rb-toast--info  { border-left-color: var(--rb-cyan-accent); }
+.rb-toast--warn  { border-left-color: var(--rb-signal-orange); }
+.rb-toast--error { border-left-color: var(--rb-danger-red); }
+
+.rb-toast__icon { font: var(--rb-font-title); line-height: 1; }
+.rb-toast--ok    .rb-toast__icon { color: var(--rb-live-green); }
+.rb-toast--info  .rb-toast__icon { color: var(--rb-cyan-accent); }
+.rb-toast--warn  .rb-toast__icon { color: var(--rb-signal-orange); }
+.rb-toast--error .rb-toast__icon { color: var(--rb-danger-red-text); }
+
+.rb-toast__body { min-width: 0; }
+.rb-toast__label {
+  font: var(--rb-font-label);
+  letter-spacing: var(--rb-tracking-label);
+  color: var(--rb-mist-grey);
+  margin-right: var(--rb-space-xs);
+}
+.rb-toast__msg { color: var(--rb-mist-grey-strong); }
+
+.rb-toast__close {
+  background: transparent;
+  border: 0;
+  color: var(--rb-mist-grey);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 var(--rb-space-xs);
+  border-radius: var(--rb-radius-sm);
+  min-width: 24px;                 /* WCAG 2.5.8 target size */
+  min-height: 24px;
+}
+.rb-toast__close:hover { color: var(--rb-mist-grey-strong); }
+.rb-toast__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@keyframes rb-toast-in {
+  from { transform: translateX(120%); opacity: 0; }
+  to   { transform: translateX(0);   opacity: 1; }
+}
+
+/* ── Channel cards (Phase 5c) ────────────────────────────────────────── */
+.rb-channel-cards { display: flex; flex-direction: column; gap: var(--rb-space-md); max-width: 860px; }
+.rb-channel-card {
+  background: var(--rb-panel-surface);
+  border: 1px solid var(--rb-hairline-light);
+  border-radius: var(--rb-radius-lg);
+  box-shadow: var(--rb-shadow-panel);
+  padding: var(--rb-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-sm);
+}
+.rb-channel-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rb-space-sm);
+}
+.rb-channel-card__name { font: var(--rb-font-title); color: #fff; }
+.rb-channel-card__form { display: flex; flex-direction: column; gap: var(--rb-space-sm); }
+.rb-field { display: flex; flex-direction: column; gap: 2px; }
+.rb-field__controls { display: flex; align-items: center; gap: var(--rb-space-xs); flex-wrap: wrap; }
+.rb-field__help { margin-top: 2px; }
+.rb-ch-status { display: inline-flex; align-items: center; gap: var(--rb-space-xs); flex-wrap: wrap; }
+.rb-ch-error { color: var(--rb-danger-red-text); }
+.rb-badge--info { color: var(--rb-cyan-accent); }
+
+/* ==========================================================================
+   Reduced motion — every animation gets a calm alternative (Design §6).
+   ========================================================================== */
+
+/* ==========================================================================
+   State set (Design §5) — every interactive control carries default / hover /
+   focus / active / disabled / loading / error. The signal-orange focus ring
+   matches .rb-input:focus (WCAG 2.4.7). [disabled] also styles HTMX
+   hx-disabled-elt, which sets the disabled attribute during a request, so async
+   submits show a loading affordance with no mid-content spinner (Design §6).
+   ========================================================================== */
+.rb-btn:focus-visible,
+.rb-rail__link:focus-visible,
+.rb-subtab:focus-visible,
+.rb-card__open:focus-visible {
+  outline: 2px solid var(--rb-signal-orange);
+  outline-offset: 2px;
+}
+a:focus-visible {
+  outline: 2px solid var(--rb-signal-orange);
+  outline-offset: 2px;
+}
+.rb-btn:active { transform: translateY(1px); }
+.rb-btn[disabled],
+.rb-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* HTMX tags the requesting <form> (hx-post) with .htmx-request, so dim its submit
+   button for the duration of the request: a loading affordance with no per-form
+   wiring, and pointer-events blocks double-submits. (hx-disabled-elt sites also hit
+   the [disabled] rule above.) Covers both htmx-request placements (form or button). */
+.rb-btn.htmx-request,
+form.htmx-request .rb-btn[type="submit"] {
+  opacity: 0.6;
+  cursor: progress;
+  pointer-events: none;
+}
+.rb-input[disabled],
+.rb-input[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--rb-panel-surface);
+}
+.rb-input:invalid,
+.rb-input[aria-invalid="true"],
+.rb-field--error .rb-input {
+  border-color: var(--rb-danger-red);
+}
+.rb-input:invalid:not(:focus),
+.rb-input[aria-invalid="true"]:not(:focus),
+.rb-field--error .rb-input:not(:focus) {
+  box-shadow: 0 0 0 2px rgba(240, 72, 72, 0.35);
+}
+.rb-field--error .rb-field__help { color: var(--rb-danger-red-text); }
+
+/* ── Knowledge graph chrome (Phase 4) ───────────────────────────────────
+   The vis-network memory graph is the console's last off-palette surface.
+   These classes replace its inline styles + hex literals so the graph reads
+   the same semantic tokens as the rest of the console. vis-network paints to
+   canvas, so node/edge colours still arrive as VALUES (the server type palette
+   + a JS TOK map read from these tokens at boot); only the CHROME here is CSS.
+   Status-Only Rule holds: accent/state colour appears only where it carries
+   meaning (active filter pill, focus ring), never as pure decoration. */
+
+/* Meta row: memory-enable toggle + count badges. */
+.rb-graph-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--rb-space-sm);
+  flex-wrap: wrap;
+}
+
+/* A labelled checkbox control (Enable Memory / User hub / Hide orphans). */
+.rb-graph-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rb-space-xs);
+  font: var(--rb-font-label);
+  color: var(--rb-mist-grey-strong);
+  cursor: pointer;
+}
+.rb-graph-toggle input[type="checkbox"] { accent-color: var(--accent); }
+
+/* Controls bar: search + filter pills + toggles + stats + view actions. */
+.rb-graph-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--rb-space-sm);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rb-hairline-light);
+  padding: var(--rb-space-xs) var(--rb-space-sm);
+}
+.rb-graph-toolbar__grow { flex-grow: 1; }
+/* Composes on .rb-input but must NOT flex-grow inside the toolbar. */
+.rb-input.rb-graph-search {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 200px;
+  font-size: 0.85rem;
+}
+
+/* Filter / source pill cluster. */
+.rb-graph-pills {
+  display: flex;
+  gap: var(--rb-space-xs);
+  flex-wrap: wrap;
+}
+/* Outline pill whose hue is driven by --graph-pill (a semantic token). The JS
+   type-filter pills set --graph-pill to the server type colour at runtime. */
+.rb-graph-pill {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 1px solid var(--graph-pill, var(--rb-hairline));
+  border-radius: var(--rb-radius-pill);
+  padding: 1px var(--rb-space-sm);
+  font: var(--rb-font-caption);
+  line-height: 1.4;
+  color: var(--graph-pill, var(--rb-mist-grey-strong));
+  cursor: pointer;
+  text-decoration: none;            /* the Edit action reuses this as an <a> */
+}
+.rb-graph-pill:hover { border-color: var(--graph-pill, var(--rb-hairline-strong)); }
+/* Active = coloured fill + dark ink (hue set via --graph-pill). */
+.rb-graph-pill[data-active="true"] {
+  background: var(--graph-pill, var(--rb-hairline));
+  color: var(--surface-0);
+}
+.rb-graph-pill--chat { --graph-pill: var(--graph-1); }
+.rb-graph-pill--docs { --graph-pill: var(--graph-2); }
+.rb-graph-pill--edit { --graph-pill: var(--graph-1); }
+
+/* Canvas stage + physics skeleton. */
+.rb-graph-canvas {
+  position: relative;
+  width: 100%;
+  height: 60vh;
+  min-height: 380px;
+}
+.rb-graph-canvas__stage {
+  width: 100%;
+  height: 100%;
+  background: var(--surface-0);
+}
+.rb-graph-skel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-space-xs);
+  padding: var(--rb-space-md);
+  pointer-events: none;
+}
+.rb-graph-skel[hidden] { display: none; }
+.rb-graph-skel .rb-skel { width: 55%; }
+.rb-graph-skel .rb-skel:nth-child(2) { width: 75%; }
+.rb-graph-skel .rb-skel:nth-child(3) { width: 40%; }
+
+/* Node detail card (absolute, bottom-right). JS toggles [hidden]. */
+.rb-graph-detail {
+  position: absolute;
+  bottom: var(--rb-space-sm);
+  right: var(--rb-space-md);
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  background: var(--surface-1);
+  border: 1px solid var(--rb-hairline-strong);
+  border-radius: var(--rb-radius-md);
+  font: var(--rb-font-body);
+  color: var(--rb-mist-grey-strong);
+  max-height: 140px;
+  max-width: 380px;
+  overflow-y: auto;
+  z-index: 10;
+}
+.rb-graph-detail[hidden] { display: none; }
+/* Detail-card parts (built as an HTML string by the graph JS). Keeping these
+   on classes — not inline styles — is what removes the last hex literals. */
+.rb-graph-detail__row { display: flex; align-items: center; gap: var(--rb-space-sm); }
+.rb-graph-detail__swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; background: var(--swatch, var(--rb-mist-grey)); }
+.rb-graph-detail__title { font: var(--rb-font-title); color: var(--content-strong); }
+.rb-graph-detail__type { font: var(--rb-font-label); color: var(--rb-mist-grey); }
+.rb-graph-detail__deg { font: var(--rb-font-caption); color: var(--rb-mist-grey); margin-left: auto; }
+.rb-graph-detail__desc { margin-top: var(--rb-space-xs); color: var(--content); }
+.rb-graph-detail__muted { color: var(--rb-mist-grey); font: var(--rb-font-caption); }
+.rb-graph-detail__block { margin-top: var(--rb-space-xs); }
+.rb-graph-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--rb-danger-red-text);
+  padding: var(--rb-space-md);
+}
+
+/* Empty state (no memories yet). */
+.rb-graph-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rb-space-xs);
+  padding: 3rem var(--rb-space-md);
+  color: var(--rb-mist-grey);
+  text-align: center;
+}
+.rb-graph-empty__title { font: var(--rb-font-title); color: var(--content-strong); }
+.rb-graph-empty__text { max-width: 360px; }
+
+/* ==========================================================================
+   Phase 5 — Responsive. Two structural breakpoints, no fluid type:
+     • ≤860px  the 220px rail becomes an off-canvas drawer toggled from the
+               preserved ribbon (#rail-toggle). #rail goes position:fixed out of
+               the .rb-shell-body flow, so .rb-content takes full width.
+     • ≤640px  ruled rows stack, Recent Events becomes stacked cards, the dense
+               Workflows list scrolls horizontally, and the status ribbon wraps
+               its health pills to a second line.
+   Drawer state lives on <body class="rb-drawer-open">: the <body> element itself
+   survives boosted nav (only its children swap), so open/closed is stable while
+   #rail re-renders per nav (server-authoritative active link). The toggle +
+   backdrop live in the hx-preserve'd ribbon, so they never re-render. The slide
+   is a transform transition; the blanket prefers-reduced-motion block below
+   zeroes all transitions globally, so the drawer opens instantly there.
+   ========================================================================== */
+
+/* Skip-to-content link (WCAG 2.4.1 bypass blocks). Off-screen until keyboard
+   focus reveals it as a top-left chip; jumps to #content (tabindex=-1). z-index
+   300 sits above the drawer (200) + scrim (150) so it stays reachable when the
+   drawer is open. The markup carries hx-boost="false" so it is a native same-page
+   fragment jump, not an ajax nav. Surface-2 + #fff ink is far past 4.5:1; the
+   accent appears only as the focus ring, never as text (One Voice Rule). */
+.rb-skip-link {
+  position: absolute;
+  top: -120px;                       /* off-screen until focused */
+  left: var(--rb-space-sm);
+  z-index: 300;
+  padding: var(--rb-space-sm) var(--rb-space-md);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--rb-radius-sm);
+  background: var(--surface-2);
+  color: var(--content-strong);
+  font: 600 0.85rem/1.4 var(--rb-font-family);
+  text-decoration: none;
+}
+.rb-skip-link:focus-visible {
+  top: var(--rb-space-sm);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Hamburger toggle + scrim. Invisible on desktop (the rail is a static sidebar);
+   revealed only inside the drawer breakpoint. Both live in #status-bar. */
+.rb-rail-toggle {
+  display: none;                 /* hidden on desktop */
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;                   /* WCAG 2.5.8 target size ≥24px */
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--rb-hairline);
+  border-radius: var(--rb-radius-sm);
+  background: var(--rb-panel-surface);
+  color: var(--rb-mist-grey-strong);
+  cursor: pointer;
+}
+.rb-rail-toggle:hover { border-color: var(--rb-hairline-strong); color: #fff; }
+.rb-rail-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.rb-rail-toggle[aria-expanded="true"] { color: #fff; border-color: var(--rb-signal-orange); }
+.rb-rail-backdrop { display: none; }   /* no element/flow on desktop */
+
+/* ── Drawer breakpoint (≤860px): rail → off-canvas drawer ─────────────── */
+@media (max-width: 860px) {
+  .rb-rail-toggle { display: inline-flex; }
+
+  /* The rail leaves the flex flow and becomes a fixed overlay, hidden off the
+     left edge until .rb-drawer-open slides it in. overflow-y auto for short
+     landscape; width clamped so a 360px phone still sees content beside it. */
+  #rail.rb-rail {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: min(280px, 80vw);
+    z-index: 200;
+    transform: translateX(-100%);
+    transition: transform 180ms ease;
+    box-shadow: var(--rb-shadow-panel);
+    overflow-y: auto;
+  }
+  body.rb-drawer-open #rail.rb-rail { transform: translateX(0); }
+
+  /* Scrim behind the drawer. position:fixed takes it out of the ribbon's flex
+     row; click + Esc close the drawer (base.html listeners). */
+  .rb-rail-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    background: rgba(0, 0, 0, 0.6);   /* matches .rb-modal-backdrop scrim */
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  body.rb-drawer-open .rb-rail-backdrop { opacity: 1; pointer-events: auto; }
+
+  /* Background scroll-lock while the drawer is open (Phase 6 hardening). The
+     page's real scroll container is .rb-content (overflow:auto), so lock it here
+     — not the document — so touch/mouse can't pan the obscured content behind the
+     scrim. The drawer itself is position:fixed with its own overflow and stays
+     scrollable. */
+  body.rb-drawer-open .rb-content { overflow: hidden; }
+}
+
+/* ── Narrow breakpoint (≤640px): density + tables + ribbon reflow ─────── */
+@media (max-width: 640px) {
+  /* Ruled rows stack: label above control/value above action. */
+  .rb-row {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: var(--rb-space-xs);
+  }
+  .rb-row .rb-row__label { margin-bottom: 2px; }
+  .rb-row .rb-row__action { justify-content: flex-start; }
+
+  /* Status ribbon: pills wrap to a second line below [≡][app][actions].
+     order keeps the action cluster on line 1 with the toggle + app name. */
+  .rb-status-bar { flex-wrap: wrap; }
+  .rb-status-bar #status-pills { order: 1; flex-basis: 100%; }
+
+  /* Recent Events → stacked cards. Scoped to the .rb-events panel so the dense
+     Workflows list (which reuses .rb-events__table) keeps its own treatment. */
+  .rb-events .rb-events__table,
+  .rb-events .rb-events__table tbody { display: block; width: 100%; }
+  .rb-events .rb-events__row {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    column-gap: var(--rb-space-sm);
+    row-gap: 2px;
+    padding: var(--rb-space-xs) 0;
+  }
+  .rb-events .rb-events__msg { grid-column: 1 / -1; }
+
+  /* Workflows list → horizontal scroll: the 4-col rows with 5-button action
+     clusters stay a real table; only the viewport scrolls. Scoped to #wf-main. */
+  #wf-main .rb-events__table { display: block; width: 100%; overflow-x: auto; }
+
+  /* Knowledge graph: the absolute detail card anchors to both edges so it never
+     overflows; the canvas sheds its tall min-height for short viewports. */
+  .rb-graph-detail { right: var(--rb-space-sm); left: var(--rb-space-sm); max-width: none; }
+  .rb-graph-canvas { height: 50vh; min-height: 300px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

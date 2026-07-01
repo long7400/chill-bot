@@ -1,0 +1,60 @@
+{# Workflows list + live (Phase 7a). Root is #wf-main so every action + the
+   editor swap it as outerHTML (keeps the live poll + list in sync after a run).
+   Phase 3a ruled density: the list stays a table (lists keep their structure),
+   but rows tighten, numeric run data (trigger, step count) renders in .rb-value
+   mono, and button ranks normalize — Run is --secondary (the list view's single
+   orange primary is "+ New workflow" in workflows.html). #}
+<div id="wf-main">
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+{% if rows %}
+<table class="rb-events__table">
+  <tbody>
+  {% for w in rows %}
+  <tr>
+    <td>
+      <div class="rb-check__head">
+        <span class="rb-check__name">{{ w.icon }} {{ w.name }}</span>
+        {% if not w.enabled %}<span class="rb-badge">disabled</span>{% endif %}
+      </div>
+      <span class="rb-caption"><span class="rb-value">{{ w.trigger }}</span> · <span class="rb-value">{{ w.step_count }}</span> step(s)</span>
+      {% if w.description %}<br><span class="rb-caption">{{ w.description }}</span>{% endif %}
+    </td>
+    <td><span class="rb-badge" title="Safety mode">{{ w.safety_mode }}</span></td>
+    <td>{% if w.last_status %}<span class="rb-badge{% if w.last_status == 'failed' %} rb-badge--error{% elif w.last_status == 'running' %} rb-badge--info{% endif %}">{{ w.last_status }}</span>{% else %}<span class="rb-caption">-</span>{% endif %}</td>
+    <td>
+      <div class="rb-status-actions">
+        <form hx-post="/area/workflows/run" hx-target="#wf-main" hx-swap="outerHTML"
+              hx-confirm="Run '{{ w.name }}'? Safety mode is {{ w.safety_mode }}. Agent tools (incl. shell) follow that gate.">
+          <input type="hidden" name="task_id" value="{{ w.id }}">
+          <button class="rb-btn rb-btn--secondary" type="submit">Run</button>
+        </form>
+        <a class="rb-btn" href="/area/workflows/edit?id={{ w.id }}">Edit</a>
+        <form hx-post="/area/workflows/toggle" hx-target="#wf-main" hx-swap="outerHTML">
+          <input type="hidden" name="task_id" value="{{ w.id }}">
+          <input type="hidden" name="enabled" value="{{ 'off' if w.enabled else 'on' }}">
+          <button class="rb-btn" type="submit">{{ 'Disable' if w.enabled else 'Enable' }}</button>
+        </form>
+        <form hx-post="/area/workflows/duplicate" hx-target="#wf-main" hx-swap="outerHTML">
+          <input type="hidden" name="task_id" value="{{ w.id }}">
+          <button class="rb-btn" type="submit">Duplicate</button>
+        </form>
+        <form hx-post="/area/workflows/delete" hx-target="#wf-main" hx-swap="outerHTML"
+              hx-confirm="Delete '{{ w.name }}'? Run history is kept.">
+          <input type="hidden" name="task_id" value="{{ w.id }}">
+          <button class="rb-btn rb-btn--danger" type="submit">Delete</button>
+        </form>
+      </div>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="rb-caption">No workflows yet. Click <strong>+ New workflow</strong>.</p>
+{% endif %}
+
+{% include "console/workflows/_live.html" %}
+</div>

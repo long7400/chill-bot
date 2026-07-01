@@ -1,0 +1,165 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Provider {
+  id        Int      @id @default(autoincrement())
+  name      String
+  type      String   // "cloud" | "local" | "custom"
+  apiKey    String?
+  endpoint  String?
+  status    String   @default("not-configured") // "configured" | "running" | "not-configured"
+  models    String   @default("[]") // JSON array of model names
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Model {
+  id        Int      @id @default(autoincrement())
+  name      String
+  provider  String
+  context   String
+  isDefault Boolean  @default(false)
+  status    String   @default("active") // "active" | "available" | "deprecated"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Channel {
+  id          Int      @id @default(autoincrement())
+  name        String
+  type        String   // "telegram" | "discord" | "slack" | "whatsapp" | "sms"
+  status      String   @default("not-configured")
+  isPrimary   Boolean  @default(false)
+  details     String   @default("")
+  messages24h Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Workflow {
+  id            Int      @id @default(autoincrement())
+  name          String
+  trigger       String   // "scheduled" | "webhook" | "task"
+  triggerDetail String
+  description   String   @default("")
+  steps         Int      @default(1)
+  lastRun       String   @default("Never")
+  status        String   @default("pending") // "success" | "failed" | "pending"
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model KnowledgeEntity {
+  id          Int      @id @default(autoincrement())
+  name        String
+  type        String   @default("document") // "document" | "entity"
+  content     String?
+  connections Int      @default(0)
+  status      String   @default("pending") // "indexed" | "pending" | "failed"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Document {
+  id        Int      @id @default(autoincrement())
+  name      String
+  chunks    Int      @default(0)
+  status    String   @default("pending")
+  size      String   @default("")
+  date      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SearchTool {
+  id         Int      @id @default(autoincrement())
+  name       String
+  engine     String
+  status     String   @default("active")
+  queries24h Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Skill {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String
+  category    String
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Account {
+  id        Int      @id @default(autoincrement())
+  service   String
+  handle    String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model McpServer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  url       String
+  status    String   @default("active")
+  tools     Int      @default(0)
+  lastSeen  String   @default("Never")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Plugin {
+  id        Int      @id @default(autoincrement())
+  name      String
+  version   String
+  author    String
+  installed Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SystemSetting {
+  id    Int    @id @default(1)
+  key   String @unique
+  value String // JSON-encoded value
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  action      String
+  entityType  String
+  entityName  String
+  description String
+  user        String   @default("admin@rowbot.dev")
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String
+  title     String
+  message   String
+  time      String
+  area      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model UtilityTool {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String
+  lastRun     String   @default("Never")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

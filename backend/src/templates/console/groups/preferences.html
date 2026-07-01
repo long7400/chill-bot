@@ -1,0 +1,90 @@
+{# Preferences sub-tab — Phase 3c ruled-density: identity, launch behavior,
+   background intelligence. The rb-panel card-stacks become ruled rows
+   (label-left / control-right) under section headings (DESIGN §3). Button
+   hierarchy: Saves are --secondary (workhorse, non-orange); Enable/Disable
+   toggles are the default border button — orange no longer appears on every
+   Save (audit #4). Identity + self-improvement + dream-cycle keep their save
+   wiring (the view clears the agent cache; this template only posts). #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head"><h2 class="rb-headline">Preferences</h2></header>
+  <p class="rb-caption">Customize identity, launch behavior, and background intelligence. Update checks and the migration wizard are deferred.</p>
+
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Assistant identity</h3>
+    <form class="rb-row rb-row--block" hx-post="/area/system/preferences/identity" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">Identity</span>
+      <div class="rb-row__control">
+        <label class="rb-label">Name</label>
+        <input class="rb-input" name="name" value="{{ name }}" autocomplete="off">
+        <label class="rb-label">Personality (max 200)</label>
+        <textarea class="rb-input" name="personality" rows="3">{{ personality }}</textarea>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save identity</button>
+      </div>
+    </form>
+    <form class="rb-row" hx-post="/area/system/preferences/self-improvement" hx-target="#group-content" hx-swap="innerHTML">
+      <input type="hidden" name="enabled" value="{{ 'off' if self_improvement else 'on' }}">
+      <span class="rb-row__label">Self-improvement</span>
+      <span class="rb-row__value">{{ 'Enabled' if self_improvement else 'Disabled' }}</span>
+      <div class="rb-row__action">
+        <button class="rb-btn" type="submit">{{ 'Disable' if self_improvement else 'Enable' }} self-improvement</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Window mode</h3>
+    <form class="rb-row" hx-post="/area/system/preferences/window-mode" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">Window mode</span>
+      <div class="rb-row__control">
+        <select class="rb-input" name="window_mode">
+          {% for val, lbl in window_modes %}<option value="{{ val }}" {{ 'selected' if val == window_mode }}>{{ lbl }}</option>{% endfor %}
+        </select>
+        <span class="rb-row__hint">Takes effect on next launch.</span>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save window mode</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Dream cycle</h3>
+    <div class="rb-row">
+      <span class="rb-row__label">Status</span>
+      <span class="rb-row__value">{{ 'Enabled' if dream_enabled else 'Disabled' }} · last run: {{ dream_last_run or 'never' }}</span>
+    </div>
+    {% if dream_summary %}
+    <div class="rb-row">
+      <span class="rb-row__label">Last summary</span>
+      <span class="rb-row__value">{{ dream_summary }}</span>
+    </div>
+    {% endif %}
+    <form class="rb-row" hx-post="/area/system/preferences/dream-toggle" hx-target="#group-content" hx-swap="innerHTML">
+      <input type="hidden" name="enabled" value="{{ 'off' if dream_enabled else 'on' }}">
+      <span class="rb-row__label">Dream cycle</span>
+      <span class="rb-row__value">{{ 'Enabled' if dream_enabled else 'Disabled' }}</span>
+      <div class="rb-row__action">
+        <button class="rb-btn" type="submit">{{ 'Disable' if dream_enabled else 'Enable' }} dream cycle</button>
+      </div>
+    </form>
+    <form class="rb-row" hx-post="/area/system/preferences/dream-window" hx-target="#group-content" hx-swap="innerHTML">
+      <span class="rb-row__label">Idle window (hours, 24h)</span>
+      <div class="rb-row__control">
+        <span class="rb-row__hint">Start and end of the idle window, 24h.</span>
+        <span class="rb-row__action">
+          Start <input class="rb-input" name="window_start" type="number" min="0" max="23" value="{{ dream_window_start }}" style="width:5em;display:inline">
+          · End <input class="rb-input" name="window_end" type="number" min="0" max="23" value="{{ dream_window_end }}" style="width:5em;display:inline">
+        </span>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Save idle window</button>
+      </div>
+    </form>
+  </div>
+</section>

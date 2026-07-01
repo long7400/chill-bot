@@ -1,0 +1,20 @@
+{# Recent WARNING/ERROR log lines from the persisted structured log
+   (logging_config.read_recent_logs). Honestly scoped to console events. #}
+<section class="rb-panel rb-events">
+  <h2 class="rb-title">Recent events</h2>
+  {% if events %}
+  <table class="rb-events__table">
+    <tbody>
+      {% for e in events %}
+      <tr class="rb-events__row rb-events__row--{{ e.level|lower }}">
+        <td class="rb-events__ts rb-caption">{{ e.ts }}</td>
+        <td class="rb-events__level rb-badge rb-badge--{{ 'error' if (e.level|upper)=='ERROR' else 'warn' }}">{{ e.level }}</td>
+        <td class="rb-events__msg">{{ e.msg }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="rb-caption">No recent warnings or errors.</p>
+  {% endif %}
+</section>

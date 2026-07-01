@@ -1,0 +1,111 @@
+{# Live fragment (Phase 7a): active runs + pending approvals + run history.
+   Polls ONLY while there is live activity (red-team idle-traffic note). The
+   trigger self-corrects: when activity clears, a poll returns this fragment
+   without the hx-trigger and polling stops.
+   Phase 3a ruled density: button ranks only here — Approve is --secondary (the
+   non-orange workhorse; orange stays reserved for the list view's primary),
+   Deny / Stop stay --danger. Phase 4 dark-focus register: the 10s self-swap
+   preserves focus via stable button ids + a beforeRequest/afterSwap restore, so
+   a keyboard user tabbing approvals isn't yanked each poll; inline layout styles
+   dropped for .rb-check__actions. #}
+<div id="wf-live"
+{% if has_active or has_pending %}
+     hx-get="/area/workflows/live"
+     hx-trigger="every 10s[document.visibilityState === 'visible']"
+     hx-swap="outerHTML"
+{% endif %}>
+  {# Dark-focus register: preserve focus across the 10s self-swap (Phase 4). The
+     window flag wires body listeners once; on later swaps this script no-ops. #}
+  <script>
+    (function () {
+      if (window.__wfLiveFocusWired) return;
+      window.__wfLiveFocusWired = true;
+      var focusId = null;
+      document.body.addEventListener('htmx:beforeRequest', function (evt) {
+        var elt = evt.detail && evt.detail.elt;
+        if (!elt || elt.id !== 'wf-live') return;
+        var ae = document.activeElement;
+        focusId = (ae && ae.id) || null;
+      });
+      document.body.addEventListener('htmx:afterSwap', function (evt) {
+        var target = evt.detail && evt.detail.target;
+        if (!target || target.id !== 'wf-live' || !focusId) return;
+        var f = document.getElementById(focusId);
+        if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+        focusId = null;
+      });
+    })();
+  </script>
+
+  {% if approvals %}
+  <section class="rb-panel">
+    <h2 class="rb-title">Pending approvals ({{ approvals|length }})</h2>
+    <div class="rb-check-list">
+    {% for a in approvals %}
+    <div class="rb-check">
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ a.task_icon }} {{ a.task_name }}</span>
+          <span class="rb-caption">{{ a.requested_at }}</span>
+        </div>
+        <span class="rb-check__detail">{{ a.message }}</span>
+        <div class="rb-check__actions">
+          <form hx-post="/area/workflows/approve" hx-target="#wf-main" hx-swap="outerHTML">
+            <input type="hidden" name="resume_token" value="{{ a.resume_token }}">
+            <button class="rb-btn rb-btn--secondary" id="wf-approve-{{ a.resume_token }}" type="submit">Approve</button>
+          </form>
+          <form hx-post="/area/workflows/deny" hx-target="#wf-main" hx-swap="outerHTML"
+                hx-confirm="Deny this approval? The paused step will not run.">
+            <input type="hidden" name="resume_token" value="{{ a.resume_token }}">
+            <button class="rb-btn rb-btn--danger" id="wf-deny-{{ a.resume_token }}" type="submit">Deny</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if active %}
+  <section class="rb-panel">
+    <h2 class="rb-title">Active runs</h2>
+    <div class="rb-check-list">
+    {% for r in active %}
+    <div class="rb-check">
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ r.icon }} {{ r.name }}</span>
+          <span class="rb-badge rb-badge--info">{{ r.progress }}</span>
+        </div>
+        <span class="rb-check__detail rb-caption">{{ r.step_label }} · since {{ r.started_at }}</span>
+        <form hx-post="/area/workflows/stop" hx-target="#wf-main" hx-swap="outerHTML">
+          <input type="hidden" name="thread_id" value="{{ r.thread_id }}">
+          <button class="rb-btn rb-btn--danger" id="wf-stop-{{ r.thread_id }}" type="submit">Stop</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="rb-panel">
+    <h2 class="rb-title">Run history</h2>
+    {% if history %}
+    <table class="rb-events__table">
+      <tbody>
+      {% for h in history %}
+      <tr>
+        <td><span class="rb-check__name">{{ h.task_icon }} {{ h.task_name }}</span>{% if h.progress %} <span class="rb-caption">{{ h.progress }}</span>{% endif %}</td>
+        <td><span class="rb-badge{% if h.status == 'failed' %} rb-badge--error{% elif h.status == 'running' %} rb-badge--info{% endif %}">{{ h.status }}</span></td>
+        <td class="rb-caption">{{ h.started_at }}{% if h.duration %} · {{ h.duration }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="rb-caption">No runs yet.</p>
+    {% endif %}
+  </section>
+</div>

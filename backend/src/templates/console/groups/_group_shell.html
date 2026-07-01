@@ -1,0 +1,32 @@
+{# Group shell: breadcrumb + horizontal sub-tab bar + #group-content. The active
+   sub-tab is server-rendered (aria-current + active class); body hx-boost swaps
+   the page on click. group_content is pre-rendered sub-tab HTML. The breadcrumb
+   (Phase 3a) mitigates the rail 7→5 regroup: the operator always sees
+   Console › area › subtab. #}
+<section class="rb-group">
+  <nav class="rb-breadcrumbs" aria-label="Breadcrumb">
+    <a class="rb-breadcrumbs__link" href="/">Console</a>
+    <span class="rb-breadcrumbs__sep" aria-hidden="true">›</span>
+    <a class="rb-breadcrumbs__link" href="/area/{{ group_area }}">{{ area_title }}</a>
+    {% for slug, label in subtabs %}
+      {% if slug == active_subtab %}
+    <span class="rb-breadcrumbs__sep" aria-hidden="true">›</span>
+    <span class="rb-breadcrumbs__current" aria-current="page">{{ label }}</span>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  <header class="rb-group__head">
+    <h1 class="rb-headline">{{ area_title }}</h1>
+  </header>
+
+  <nav class="rb-subtabs" aria-label="Sub-tabs">
+    {% for slug, label in subtabs %}
+    <a class="rb-subtab{% if slug == active_subtab %} rb-subtab--active{% endif %}"
+       {% if slug == active_subtab %}aria-current="page"{% endif %}
+       href="/area/{{ group_area }}/{{ slug }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <div id="group-content" class="rb-group__content">{{ group_content|safe }}</div>
+</section>

@@ -1,0 +1,133 @@
+# ── Core App (FastAPI/Starlette/uvicorn server; HTMX console + /api/v1 REST) ─
+# Pinned to compatible ranges (migration RT9). FastAPI is a Starlette subclass,
+# so the existing lifespan/middleware/routes carry over. fastapi[standard]
+# already pulls uvicorn[standard] + jinja2; the explicit pins fix the floor.
+fastapi[standard]>=0.115
+starlette>=0.40
+uvicorn[standard]>=0.30
+jinja2>=3.1
+python-multipart
+itsdangerous
+# JWT bearer auth for /api/v1 (Phase 3 RT9). Pin >=2.8; decode always passes an
+# explicit algorithms list so a forged alg:header can never pick the verifier.
+pyjwt>=2.8
+
+# ── LLM / Ollama ────────────────────────────────────────────────────────────
+ollama
+langchain
+langchain-core
+langchain-classic
+langchain-community
+langchain-huggingface
+langchain-ollama
+langchain-anthropic
+langchain-google-genai
+langchain-openai
+langchain-openrouter
+langchain-xai
+langchain-text-splitters
+langgraph
+langgraph-checkpoint-sqlite
+tiktoken
+
+# ── Model Context Protocol ─────────────────────────────────────────────────
+mcp
+langchain-mcp-adapters
+
+# ── Vector Store & Embeddings ────────────────────────────────────────────────
+faiss-cpu
+sentence-transformers
+huggingface_hub
+transformers
+tokenizers
+einops
+
+# ── Knowledge Graph ─────────────────────────────────────────────────────────
+networkx
+
+# ── PyTorch (CPU-only default; swap for CUDA if GPU available) ──────────────
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+
+# ── Retrieval Sources ───────────────────────────────────────────────────────
+tavily-python
+wikipedia
+arxiv>=4.0.0
+duckduckgo-search
+ddgs
+
+# ── Gmail ────────────────────────────────────────────────────────────────────
+langchain-google-community[gmail]
+
+# ── Document Loaders ────────────────────────────────────────────────────────
+pypdf>=6.13.1
+
+# ── Structured Data (CSV / Excel / JSON) ────────────────────────────────────
+pandas
+openpyxl
+xlrd
+
+# ── Export ───────────────────────────────────────────────────────────────────
+fpdf2
+python-pptx
+python-docx
+
+# ── Calculator ───────────────────────────────────────────────────────────────
+simpleeval
+
+# ── Timer / Scheduler ───────────────────────────────────────────────────────
+apscheduler
+
+# ── Desktop Notifications ───────────────────────────────────────────────────
+plyer
+
+# ── YouTube Search ──────────────────────────────────────────────────────────
+youtube-search
+youtube-transcript-api
+
+# ── Common (used directly, also pulled transitively) ────────────────────────
+# NumPy 2.3+ Linux x86_64 wheels can require x86-64-v2 CPU instructions. Keep
+# packaged Python 3.12/3.13 builds on the older baseline; Python 3.14 needs the
+# current line while wheel support is still catching up.
+numpy<2.3; python_version < "3.14"
+numpy; python_version >= "3.14"
+requests
+httpx
+pydantic>=2.9
+pyyaml
+beautifulsoup4
+keyring
+
+# ── Wolfram Alpha ───────────────────────────────────────────────────────────
+wolframalpha
+
+# ── Vision (Camera + Screenshot) ─────────────────────────────────────────────────
+opencv-python
+mss
+
+# ── System Info ──────────────────────────────────────────────────────────────
+psutil
+
+# ── Charts & Visualisation ───────────────────────────────────────────────────
+plotly
+kaleido
+# ── Messaging Channels ─────────────────────────────────────────────────────
+python-telegram-bot
+slack-bolt>=1.28.0
+twilio
+discord.py>=2.7.1
+
+# ── Tunnel / Webhook Exposure ──────────────────────────────────────────────
+pyngrok
+
+# ── Image Processing ───────────────────────────────────────────────────────
+Pillow
+
+# ── QR Code Generation ─────────────────────────────────────────────────────
+qrcode
+
+# ── Browser Automation ────────────────────────────────────────────────────────
+playwright
+
+# ── Interactive Terminal (PTY) ───────────────────────────────────────────────
+pywinpty>=3.0.3; sys_platform == "win32"

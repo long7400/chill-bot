@@ -1,0 +1,92 @@
+{# Plugin config panel (Phase 6b). Swaps into #group-content over the card grid.
+   API keys: masked status + paste-to-replace password input + Clear (when set).
+   Config fields: typed (text/select/number/boolean). Secrets never echoed.
+   Renders as ruled rows (Phase 3a): label | control | action. Save is
+   --secondary (workhorse); Clear is --danger; Back is the default border
+   button (nav). #}
+{% if plugin %}
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">{{ plugin.icon }} {{ plugin.name }} <span class="rb-caption">v{{ plugin.version }}</span></h2>
+    <div class="rb-group__actions">
+      <a class="rb-btn" href="/area/tools/plugins">Back</a>
+    </div>
+  </header>
+  {% if plugin.author or plugin.license %}
+  <p class="rb-caption">{{ plugin.author }}{% if plugin.license %} · {{ plugin.license }}{% endif %}</p>
+  {% endif %}
+  {% if plugin.description %}<p class="rb-caption">{{ plugin.description }}</p>{% endif %}
+
+  <form hx-post="/area/tools/plugins/{{ plugin.id }}/save"
+        hx-target="#group-content" hx-swap="innerHTML">
+
+    <div class="rb-rows">
+      {% if plugin.key_fields %}
+      <h3 class="rb-section__title">API Keys</h3>
+      {% for k in plugin.key_fields %}
+      <div class="rb-row">
+        <span class="rb-row__label">{{ k.label }}{% if k.required %} <span class="rb-row__hint" style="color: var(--rb-danger-red-text)">required</span>{% endif %}</span>
+        <div class="rb-row__control">
+          <span class="rb-badge rb-badge--{{ 'ok' if k.has_secret else 'inactive' }}">
+            {{ k.source_label if k.has_secret else 'Not saved' }}{% if k.fingerprint %} ({{ k.fingerprint }}){% endif %}
+          </span>
+          <input class="rb-input" type="password" name="key__{{ k.key }}"
+                 placeholder="{{ k.placeholder or 'Paste a new key to replace' }}" autocomplete="off">
+        </div>
+        <div class="rb-row__action">
+          {% if k.has_secret %}
+          <button class="rb-btn rb-btn--danger" type="button"
+                  hx-post="/area/tools/plugins/{{ plugin.id }}/clear-key"
+                  hx-vals='{"key": "{{ k.key }}"}'
+                  hx-target="#group-content" hx-swap="innerHTML"
+                  hx-confirm="Clear the {{ k.label }}?">Clear</button>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      {% endif %}
+
+      {% if plugin.config_fields %}
+      <h3 class="rb-section__title">Settings</h3>
+      {% for f in plugin.config_fields %}
+      <div class="rb-row">
+        <label class="rb-row__label" for="cfg-{{ f.key }}">{{ f.label }}</label>
+        <div class="rb-row__control">
+          {% if f.type == 'select' %}
+          <select id="cfg-{{ f.key }}" class="rb-input" name="cfg__{{ f.key }}">
+            {% for opt in f.options %}<option value="{{ opt }}" {{ 'selected' if opt == f.current }}>{{ opt }}</option>{% endfor %}
+          </select>
+          {% elif f.type == 'boolean' %}
+          <label class="rb-check__label"><input type="checkbox" name="cfg__{{ f.key }}" value="on" {{ 'checked' if f.current }}> Enabled</label>
+          {% elif f.type == 'number' %}
+          <input id="cfg-{{ f.key }}" class="rb-input" type="number" name="cfg__{{ f.key }}" value="{{ f.current }}">
+          {% else %}
+          <input id="cfg-{{ f.key }}" class="rb-input" type="text" name="cfg__{{ f.key }}" value="{{ f.current }}">
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+
+    {% if plugin.key_fields or plugin.config_fields %}
+    <div class="rb-row" style="justify-content: flex-end">
+      <button class="rb-btn rb-btn--secondary" type="submit">Save configuration</button>
+    </div>
+    {% else %}
+    <p class="rb-caption">This plugin has no configurable settings.</p>
+    {% endif %}
+  </form>
+
+  {% if plugin.tools or plugin.skills %}
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Provides</h3>
+    {% for t in plugin.tools %}<div class="rb-row"><span class="rb-row__label">{{ t.display_name }}</span><span class="rb-row__value">{{ t.description }}</span></div>{% endfor %}
+    {% for s in plugin.skills %}<div class="rb-row"><span class="rb-row__label">{{ s.get('display_name', s.get('name','')) }}</span><span class="rb-row__value">{{ s.get('description','') }}</span></div>{% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<div class="rb-flash rb-flash--error" role="status">Plugin not found.</div>
+<a class="rb-btn" href="/area/tools/plugins">Back to plugins</a>
+{% endif %}

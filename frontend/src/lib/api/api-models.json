@@ -1,0 +1,1241 @@
+{
+  "version": "1.0.0",
+  "baseUrl": "/api",
+  "auth": {
+    "type": "api-key | jwt",
+    "header": "Authorization",
+    "schemes": {
+      "api-key": "ApiKey <token>",
+      "jwt": "Bearer <token>"
+    }
+  },
+  "common": {
+    "apiResponse": {
+      "success": "boolean",
+      "data": "T | undefined",
+      "error": { "code": "string", "message": "string", "details": "unknown (optional)" },
+      "meta": { "page": "number (optional)", "pageSize": "number (optional)", "total": "number (optional)" }
+    },
+    "paginatedResponse": {
+      "success": "boolean",
+      "data": "T[]",
+      "error": { "code": "string", "message": "string", "details": "unknown (optional)" },
+      "meta": { "page": "number", "pageSize": "number", "total": "number" }
+    },
+    "errorCodes": {
+      "TIMEOUT": "Request timed out",
+      "NETWORK": "Network error",
+      "UNAUTHORIZED": "Authentication required or token expired (401)",
+      "FORBIDDEN": "Insufficient permissions (403)",
+      "NOT_FOUND": "Resource not found (404)",
+      "VALIDATION": "Request validation failed (422)",
+      "SERVER": "Internal server error (5xx)",
+      "UNKNOWN": "Unknown error"
+    }
+  },
+  "enums": {
+    "providerType": ["cloud", "local", "custom"],
+    "providerStatus": ["configured", "running", "not-configured"],
+    "modelStatus": ["active", "available", "deprecated"],
+    "channelType": ["telegram", "discord", "slack", "whatsapp", "sms"],
+    "channelStatus": ["connected", "online", "not-configured", "offline"],
+    "workflowTrigger": ["scheduled", "webhook", "task"],
+    "workflowStatus": ["success", "failed", "pending"],
+    "knowledgeEntityType": ["document", "entity"],
+    "knowledgeEntityStatus": ["indexed", "pending", "failed"],
+    "documentStatus": ["indexed", "pending", "failed"],
+    "searchToolStatus": ["active", "inactive"],
+    "accountStatus": ["connected", "expired", "pending"],
+    "mcpServerStatus": ["active", "error", "offline"],
+    "trendDirection": ["up", "down", "neutral"],
+    "systemOverallStatus": ["healthy", "degraded", "down"],
+    "performanceMetricStatus": ["good", "warn", "error"],
+    "areaKey": ["overview", "models", "channels", "tools", "knowledge", "workflows", "system"],
+    "liveEventType": ["error", "warn", "ok", "info"],
+    "notificationType": ["error", "warn", "ok", "info"],
+    "auditAction": ["create", "update", "delete", "run", "reorder", "toggle", "login", "export", "configure"],
+    "auditEntityType": ["workflow", "provider", "channel", "entity", "plugin", "skill", "system", "user"],
+    "authTokenType": ["api-key", "jwt"],
+    "logLevel": ["debug", "info", "warn", "error"]
+  },
+  "endpoints": {
+    "/overview": {
+      "GET": {
+        "description": "Get overview metrics, KPI cards, system health, performance data, activity chart, channel usage, model usage, and onboarding status",
+        "auth": false,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": {
+            "kpiCards": [
+              {
+                "title": "string",
+                "value": "string",
+                "change": "string",
+                "trend": "up | down | neutral",
+                "description": "string"
+              }
+            ],
+            "systemHealth": {
+              "overall": "healthy | degraded | down",
+              "areas": [
+                {
+                  "key": "string",
+                  "label": "string",
+                  "ready": "number",
+                  "total": "number",
+                  "status": "ok | warn | error"
+                }
+              ]
+            },
+            "performanceMetrics": [
+              {
+                "label": "string",
+                "value": "string",
+                "trend": "number",
+                "unit": "string",
+                "status": "good | warn | error"
+              }
+            ],
+            "activityChart": [
+              {
+                "time": "string",
+                "messages": "number",
+                "queries": "number",
+                "workflows": "number"
+              }
+            ],
+            "channelUsage": [
+              {
+                "name": "string",
+                "value": "number",
+                "color": "string"
+              }
+            ],
+            "modelUsage": [
+              {
+                "name": "string",
+                "value": "number",
+                "color": "string"
+              }
+            ],
+            "onboardingSteps": [
+              {
+                "id": "number",
+                "label": "string",
+                "done": "boolean"
+              }
+            ],
+            "recentEvents": [
+              {
+                "id": "number",
+                "time": "string",
+                "type": "error | warn | ok | info",
+                "message": "string",
+                "area": "overview | models | channels | tools | knowledge | workflows | system"
+              }
+            ]
+          }
+        },
+        "errors": [
+          { "code": "SERVER", "status": 500, "message": "Internal server error" }
+        ]
+      }
+    },
+    "/providers": {
+      "GET": {
+        "description": "List all LLM providers with their models and status",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "type": "cloud | local | custom",
+              "apiKey": "string | null",
+              "endpoint": "string (optional)",
+              "status": "configured | running | not-configured",
+              "models": ["string"]
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      },
+      "POST": {
+        "description": "Create a new LLM provider",
+        "auth": true,
+        "requestBody": {
+          "name": "string (required, min 1 char)",
+          "type": "cloud | local | custom (required)",
+          "apiKey": "string | null (optional)",
+          "endpoint": "string (optional)",
+          "models": ["string (optional)"]
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "cloud | local | custom",
+            "apiKey": "string | null",
+            "endpoint": "string (optional)",
+            "status": "configured | running | not-configured",
+            "models": ["string"]
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — name is required, type must be valid" }
+        ]
+      }
+    },
+    "/providers/:id": {
+      "GET": {
+        "description": "Get a single provider by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "cloud | local | custom",
+            "apiKey": "string | null",
+            "endpoint": "string (optional)",
+            "status": "configured | running | not-configured",
+            "models": ["string"]
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Provider not found" }
+        ]
+      },
+      "PUT": {
+        "description": "Update an existing provider",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {
+          "name": "string (optional)",
+          "type": "cloud | local | custom (optional)",
+          "apiKey": "string | null (optional)",
+          "endpoint": "string (optional)",
+          "status": "configured | running | not-configured (optional)",
+          "models": ["string (optional)"]
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "cloud | local | custom",
+            "apiKey": "string | null",
+            "endpoint": "string (optional)",
+            "status": "configured | running | not-configured",
+            "models": ["string"]
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Provider not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error" }
+        ]
+      },
+      "DELETE": {
+        "description": "Delete a provider by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": null
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Provider not found" }
+        ]
+      }
+    },
+    "/channels": {
+      "GET": {
+        "description": "List all communication channels with their status and message counts",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "type": "telegram | discord | slack | whatsapp | sms",
+              "status": "connected | online | not-configured | offline",
+              "isPrimary": "boolean",
+              "details": "string",
+              "messages24h": "number"
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      },
+      "POST": {
+        "description": "Create a new communication channel",
+        "auth": true,
+        "requestBody": {
+          "name": "string (required, min 1 char)",
+          "type": "telegram | discord | slack | whatsapp | sms (required)",
+          "isPrimary": "boolean (optional, default false)",
+          "details": "string (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "telegram | discord | slack | whatsapp | sms",
+            "status": "connected | online | not-configured | offline",
+            "isPrimary": "boolean",
+            "details": "string",
+            "messages24h": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — name is required, type must be valid" }
+        ]
+      }
+    },
+    "/channels/:id": {
+      "GET": {
+        "description": "Get a single channel by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "telegram | discord | slack | whatsapp | sms",
+            "status": "connected | online | not-configured | offline",
+            "isPrimary": "boolean",
+            "details": "string",
+            "messages24h": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Channel not found" }
+        ]
+      },
+      "PUT": {
+        "description": "Update an existing channel",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {
+          "name": "string (optional)",
+          "type": "telegram | discord | slack | whatsapp | sms (optional)",
+          "status": "connected | online | not-configured | offline (optional)",
+          "isPrimary": "boolean (optional)",
+          "details": "string (optional)",
+          "messages24h": "number (optional, min 0)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "telegram | discord | slack | whatsapp | sms",
+            "status": "connected | online | not-configured | offline",
+            "isPrimary": "boolean",
+            "details": "string",
+            "messages24h": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Channel not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error" }
+        ]
+      },
+      "DELETE": {
+        "description": "Delete a channel by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": null
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Channel not found" }
+        ]
+      }
+    },
+    "/workflows": {
+      "GET": {
+        "description": "List all workflows with their trigger info, step counts, and last run status",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "trigger": "scheduled | webhook | task",
+              "triggerDetail": "string",
+              "description": "string (optional)",
+              "steps": "number",
+              "lastRun": "string",
+              "status": "success | failed | pending"
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      },
+      "POST": {
+        "description": "Create a new workflow",
+        "auth": true,
+        "requestBody": {
+          "name": "string (required, min 1 char)",
+          "trigger": "scheduled | webhook | task (required)",
+          "triggerDetail": "string (required, min 1 char)",
+          "description": "string (optional)",
+          "steps": "number (optional, positive integer)",
+          "status": "success | failed | pending (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "trigger": "scheduled | webhook | task",
+            "triggerDetail": "string",
+            "description": "string (optional)",
+            "steps": "number",
+            "lastRun": "string",
+            "status": "success | failed | pending"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — name and trigger are required" }
+        ]
+      }
+    },
+    "/workflows/:id": {
+      "GET": {
+        "description": "Get a single workflow by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "trigger": "scheduled | webhook | task",
+            "triggerDetail": "string",
+            "description": "string (optional)",
+            "steps": "number",
+            "lastRun": "string",
+            "status": "success | failed | pending"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Workflow not found" }
+        ]
+      },
+      "PUT": {
+        "description": "Update an existing workflow",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {
+          "name": "string (optional)",
+          "trigger": "scheduled | webhook | task (optional)",
+          "triggerDetail": "string (optional)",
+          "description": "string (optional)",
+          "steps": "number (optional, positive integer)",
+          "lastRun": "string (optional)",
+          "status": "success | failed | pending (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "trigger": "scheduled | webhook | task",
+            "triggerDetail": "string",
+            "description": "string (optional)",
+            "steps": "number",
+            "lastRun": "string",
+            "status": "success | failed | pending"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Workflow not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error" }
+        ]
+      },
+      "DELETE": {
+        "description": "Delete a workflow by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": null
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Workflow not found" }
+        ]
+      }
+    },
+    "/workflows/reorder": {
+      "PUT": {
+        "description": "Reorder workflows by updating the position of a specific workflow",
+        "auth": true,
+        "requestBody": {
+          "id": "number (required, positive integer)",
+          "newIndex": "number (required, min 0)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "trigger": "scheduled | webhook | task",
+              "triggerDetail": "string",
+              "description": "string (optional)",
+              "steps": "number",
+              "lastRun": "string",
+              "status": "success | failed | pending"
+            }
+          ]
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Workflow not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — id and newIndex are required" }
+        ]
+      }
+    },
+    "/workflows/:id/run": {
+      "POST": {
+        "description": "Manually trigger a workflow run by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {},
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "trigger": "scheduled | webhook | task",
+            "triggerDetail": "string",
+            "description": "string (optional)",
+            "steps": "number",
+            "lastRun": "string",
+            "status": "success | failed | pending"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Workflow not found" },
+          { "code": "SERVER", "status": 500, "message": "Workflow execution failed" }
+        ]
+      }
+    },
+    "/knowledge": {
+      "GET": {
+        "description": "List all knowledge entities (documents and entities)",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "type": "document | entity",
+              "content": "string (optional)",
+              "connections": "number",
+              "status": "indexed | pending | failed"
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      },
+      "POST": {
+        "description": "Create a new knowledge entity",
+        "auth": true,
+        "requestBody": {
+          "name": "string (required, min 1 char)",
+          "type": "document | entity (required)",
+          "content": "string (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "document | entity",
+            "content": "string (optional)",
+            "connections": "number",
+            "status": "indexed | pending | failed"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — name and type are required" }
+        ]
+      }
+    },
+    "/knowledge/:id": {
+      "GET": {
+        "description": "Get a single knowledge entity by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "document | entity",
+            "content": "string (optional)",
+            "connections": "number",
+            "status": "indexed | pending | failed"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Knowledge entity not found" }
+        ]
+      },
+      "PUT": {
+        "description": "Update an existing knowledge entity",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {
+          "name": "string (optional)",
+          "type": "document | entity (optional)",
+          "content": "string (optional)",
+          "connections": "number (optional, min 0)",
+          "status": "indexed | pending | failed (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "type": "document | entity",
+            "content": "string (optional)",
+            "connections": "number",
+            "status": "indexed | pending | failed"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Knowledge entity not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error" }
+        ]
+      },
+      "DELETE": {
+        "description": "Delete a knowledge entity by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "response": {
+          "success": true,
+          "data": null
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Knowledge entity not found" }
+        ]
+      }
+    },
+    "/knowledge/documents": {
+      "GET": {
+        "description": "List all indexed documents with chunk counts, sizes, and indexing status",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "chunks": "number",
+              "status": "indexed | pending | failed",
+              "size": "string",
+              "date": "string"
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/knowledge/stats": {
+      "GET": {
+        "description": "Get knowledge base memory statistics including entity counts, document indexing status, and embedding configuration",
+        "auth": true,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": {
+            "totalEntities": "number",
+            "totalConnections": "number",
+            "documentsIndexed": "number",
+            "documentsFailed": "number",
+            "embeddingProvider": "string",
+            "embeddingModel": "string",
+            "vectorDimensions": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/tools": {
+      "GET": {
+        "description": "Get all tools data including search tools, skills, connected accounts, MCP servers, and plugins",
+        "auth": true,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": {
+            "searchTools": [
+              {
+                "id": "number",
+                "name": "string",
+                "engine": "string",
+                "status": "active | inactive",
+                "queries24h": "number"
+              }
+            ],
+            "skills": [
+              {
+                "id": "number",
+                "name": "string",
+                "description": "string",
+                "category": "string",
+                "enabled": "boolean"
+              }
+            ],
+            "accounts": [
+              {
+                "id": "number",
+                "service": "string",
+                "handle": "string",
+                "status": "connected | expired | pending"
+              }
+            ],
+            "mcpServers": [
+              {
+                "id": "number",
+                "name": "string",
+                "url": "string",
+                "status": "active | error | offline",
+                "tools": "number",
+                "lastSeen": "string"
+              }
+            ],
+            "plugins": [
+              {
+                "id": "number",
+                "name": "string",
+                "version": "string",
+                "author": "string",
+                "installed": "boolean"
+              }
+            ]
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/tools/skills/:id/toggle": {
+      "PUT": {
+        "description": "Toggle a skill's enabled/disabled state by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {
+          "enabled": "boolean (required)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "description": "string",
+            "category": "string",
+            "enabled": "boolean"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Skill not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — enabled boolean is required" }
+        ]
+      }
+    },
+    "/tools/plugins/:id/toggle": {
+      "PUT": {
+        "description": "Toggle a plugin's installed/not-installed state by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {
+          "installed": "boolean (required)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "version": "string",
+            "author": "string",
+            "installed": "boolean"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Plugin not found" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — installed boolean is required" }
+        ]
+      }
+    },
+    "/system": {
+      "GET": {
+        "description": "Get system settings including core tools configuration, workspace, tunnel, shell blocklist, and log level",
+        "auth": true,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": {
+            "coreTools": {
+              "webSearch": "boolean",
+              "codeExecution": "boolean",
+              "fileAccess": "boolean",
+              "shellAccess": "boolean",
+              "browserAutomation": "boolean"
+            },
+            "workspace": "string",
+            "shellBlocklist": ["string"],
+            "tunnel": "string",
+            "tunnelUrl": "string",
+            "logLevel": "debug | info | warn | error"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      },
+      "PUT": {
+        "description": "Update system settings (partial update supported)",
+        "auth": true,
+        "requestBody": {
+          "coreTools": {
+            "webSearch": "boolean (optional)",
+            "codeExecution": "boolean (optional)",
+            "fileAccess": "boolean (optional)",
+            "shellAccess": "boolean (optional)",
+            "browserAutomation": "boolean (optional)"
+          },
+          "workspace": "string (optional)",
+          "shellBlocklist": ["string (optional)"],
+          "tunnel": "string (optional)",
+          "tunnelUrl": "string (optional)",
+          "logLevel": "debug | info | warn | error (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "coreTools": {
+              "webSearch": "boolean",
+              "codeExecution": "boolean",
+              "fileAccess": "boolean",
+              "shellAccess": "boolean",
+              "browserAutomation": "boolean"
+            },
+            "workspace": "string",
+            "shellBlocklist": ["string"],
+            "tunnel": "string",
+            "tunnelUrl": "string",
+            "logLevel": "debug | info | warn | error"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error" }
+        ]
+      }
+    },
+    "/system/preferences": {
+      "GET": {
+        "description": "Get bot preferences including name, identity, self-improvement settings, learning rate, and feedback collection",
+        "auth": true,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": {
+            "botName": "string",
+            "botIdentity": "string",
+            "selfImprovement": "boolean",
+            "learningRate": "slow | moderate | fast",
+            "feedbackCollection": "boolean"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      },
+      "PUT": {
+        "description": "Update bot preferences (partial update supported)",
+        "auth": true,
+        "requestBody": {
+          "botName": "string (optional, min 1 char)",
+          "botIdentity": "string (optional)",
+          "selfImprovement": "boolean (optional)",
+          "learningRate": "string (optional)",
+          "feedbackCollection": "boolean (optional)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "botName": "string",
+            "botIdentity": "string",
+            "selfImprovement": "boolean",
+            "learningRate": "slow | moderate | fast",
+            "feedbackCollection": "boolean"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "VALIDATION", "status": 422, "message": "Validation error" }
+        ]
+      }
+    },
+    "/system/utilities": {
+      "GET": {
+        "description": "List all system utility tools with their descriptions and last run timestamps",
+        "auth": true,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "name": "string",
+              "description": "string",
+              "lastRun": "string"
+            }
+          ]
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/system/utilities/:id/run": {
+      "POST": {
+        "description": "Execute a system utility tool by ID",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {},
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "name": "string",
+            "description": "string",
+            "lastRun": "string"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Utility tool not found" },
+          { "code": "SERVER", "status": 500, "message": "Utility execution failed" }
+        ]
+      }
+    },
+    "/audit": {
+      "GET": {
+        "description": "List audit log entries with filtering support by action type, entity type, and date range",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)",
+          "action": "create | update | delete | run | reorder | toggle | login | export | configure (optional, filter by action type)",
+          "entityType": "workflow | provider | channel | entity | plugin | skill | system | user (optional, filter by entity type)",
+          "dateFrom": "number (optional, Unix timestamp in ms)",
+          "dateTo": "number (optional, Unix timestamp in ms)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "timestamp": "number (Unix timestamp in ms)",
+              "action": "create | update | delete | run | reorder | toggle | login | export | configure",
+              "entityType": "workflow | provider | channel | entity | plugin | skill | system | user",
+              "entityName": "string",
+              "description": "string",
+              "user": "string"
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/notifications": {
+      "GET": {
+        "description": "List all notifications with their read status, types, and associated system areas",
+        "auth": true,
+        "params": {
+          "page": "number (optional, default 1)",
+          "pageSize": "number (optional, default 20)",
+          "unreadOnly": "boolean (optional, default false)"
+        },
+        "response": {
+          "success": true,
+          "data": [
+            {
+              "id": "number",
+              "type": "error | warn | ok | info",
+              "title": "string",
+              "message": "string",
+              "time": "string",
+              "area": "overview | models | channels | tools | knowledge | workflows | system",
+              "read": "boolean"
+            }
+          ],
+          "meta": {
+            "page": "number",
+            "pageSize": "number",
+            "total": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/notifications/:id/dismiss": {
+      "POST": {
+        "description": "Mark a single notification as read (dismiss it)",
+        "auth": true,
+        "params": {
+          "id": "number (path parameter)"
+        },
+        "requestBody": {},
+        "response": {
+          "success": true,
+          "data": {
+            "id": "number",
+            "type": "error | warn | ok | info",
+            "title": "string",
+            "message": "string",
+            "time": "string",
+            "area": "overview | models | channels | tools | knowledge | workflows | system",
+            "read": true
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NOT_FOUND", "status": 404, "message": "Notification not found" }
+        ]
+      }
+    },
+    "/notifications/read-all": {
+      "POST": {
+        "description": "Mark all notifications as read",
+        "auth": true,
+        "requestBody": {},
+        "response": {
+          "success": true,
+          "data": {
+            "count": "number"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" }
+        ]
+      }
+    },
+    "/events": {
+      "GET": {
+        "description": "Server-Sent Events (SSE) stream for real-time live events including errors, warnings, successes, and info messages from all system areas. Also provides periodic live metrics updates.",
+        "auth": true,
+        "transport": "SSE",
+        "params": {},
+        "sseEventTypes": {
+          "event": {
+            "description": "A live system event",
+            "data": {
+              "id": "number",
+              "time": "string",
+              "type": "error | warn | ok | info",
+              "message": "string",
+              "area": "overview | models | channels | tools | knowledge | workflows | system",
+              "live": "boolean (optional)"
+            }
+          },
+          "metrics": {
+            "description": "Live metrics update broadcasted periodically",
+            "data": {
+              "messages": "number",
+              "queries": "number",
+              "activeWorkflows": "number",
+              "pulse": "number (0-100)"
+            }
+          },
+          "heartbeat": {
+            "description": "Keep-alive heartbeat to detect connection issues",
+            "data": "null"
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Authentication required" },
+          { "code": "NETWORK", "status": 0, "message": "SSE connection error" }
+        ]
+      }
+    },
+    "/auth/token": {
+      "POST": {
+        "description": "Authenticate and obtain an access token (login). Supports both JWT and API key authentication.",
+        "auth": false,
+        "requestBody": {
+          "email": "string (required, valid email format)",
+          "password": "string (required, min 6 characters)"
+        },
+        "response": {
+          "success": true,
+          "data": {
+            "token": {
+              "accessToken": "string",
+              "refreshToken": "string (optional)",
+              "expiresAt": "number (Unix timestamp in ms, 0 = never expires)",
+              "type": "api-key | jwt"
+            }
+          }
+        },
+        "errors": [
+          { "code": "VALIDATION", "status": 422, "message": "Validation error — valid email and password (min 6 chars) required" },
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Invalid credentials" }
+        ]
+      },
+      "GET": {
+        "description": "Validate the current authentication token and return user info if valid",
+        "auth": true,
+        "params": {},
+        "response": {
+          "success": true,
+          "data": {
+            "valid": "boolean",
+            "user": {
+              "email": "string (valid email)",
+              "role": "string"
+            }
+          }
+        },
+        "errors": [
+          { "code": "UNAUTHORIZED", "status": 401, "message": "Token is invalid or expired" }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{# MCP server editor (Phase 6b). Swaps into #group-content over the list.
+   env/headers are NEVER prefilled (they may hold tokens); blank keeps the
+   existing values on save; paste new JSON to replace (red-team S3). Renders
+   as ruled rows (Phase 3a): label | control | action. Save is --secondary
+   (workhorse); Cancel is the default border button (nav). #}
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h2 class="rb-headline">{{ 'Edit server' if editor.editing else 'New MCP server' }}</h2>
+    <div class="rb-group__actions">
+      <a class="rb-btn" href="/area/tools/mcp">Cancel</a>
+    </div>
+  </header>
+
+  <form hx-post="/area/tools/mcp/save"
+        hx-target="#group-content" hx-swap="innerHTML">
+    <input type="hidden" name="original_name" value="{{ editor.original_name }}">
+
+    <div class="rb-rows">
+      <h3 class="rb-section__title">Identity</h3>
+      <div class="rb-row">
+        <label class="rb-row__label" for="mcp-name">Name</label>
+        <div class="rb-row__control">
+          <input id="mcp-name" class="rb-input" name="name" value="{{ editor.name }}"
+                 placeholder="unique server name" autocomplete="off">
+        </div>
+      </div>
+      <div class="rb-row">
+        <label class="rb-row__label" for="mcp-transport">Transport</label>
+        <div class="rb-row__control">
+          <select id="mcp-transport" class="rb-input" name="transport">
+            {% for t in transports %}
+            <option value="{{ t }}" {{ 'selected' if t == editor.transport }}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <h3 class="rb-section__title">Command</h3>
+      <div class="rb-row">
+        <label class="rb-row__label" for="mcp-command">Command</label>
+        <div class="rb-row__control">
+          <input id="mcp-command" class="rb-input" name="command" value="{{ editor.command }}"
+                 placeholder="npx (stdio), leave blank for remote" autocomplete="off">
+        </div>
+      </div>
+      <div class="rb-row rb-row--block">
+        <label class="rb-row__label" for="mcp-args">Arguments (one per line)</label>
+        <div class="rb-row__control">
+          <textarea id="mcp-args" class="rb-input" name="args" rows="3">{{ editor.args }}</textarea>
+        </div>
+      </div>
+      <div class="rb-row">
+        <label class="rb-row__label" for="mcp-url">URL</label>
+        <div class="rb-row__control">
+          <input id="mcp-url" class="rb-input" name="url" value="{{ editor.url }}"
+                 placeholder="https://host/mcp (streamable_http / sse)" autocomplete="off">
+        </div>
+      </div>
+
+      <h3 class="rb-section__title">Secrets</h3>
+      <div class="rb-row rb-row--block">
+        <label class="rb-row__label" for="mcp-env">Environment (JSON object)</label>
+        <div class="rb-row__control">
+          <textarea id="mcp-env" class="rb-input" name="env" rows="3"
+                    placeholder='{% if editor.env_count %}{{ editor.env_count }} key(s) saved. Paste new JSON to replace{% else %}{"API_KEY": "..."}{% endif %}'></textarea>
+        </div>
+      </div>
+      <div class="rb-row rb-row--block">
+        <label class="rb-row__label" for="mcp-headers">Headers (JSON object)</label>
+        <div class="rb-row__control">
+          <textarea id="mcp-headers" class="rb-input" name="headers" rows="3"
+                    placeholder='{% if editor.headers_count %}{{ editor.headers_count }} header(s) saved. Paste new JSON to replace{% else %}{"Authorization": "Bearer ..."}{% endif %}'></textarea>
+        </div>
+      </div>
+
+      <h3 class="rb-section__title">Runtime</h3>
+      <div class="rb-row">
+        <label class="rb-row__label" for="mcp-timeout">Connect timeout (seconds)</label>
+        <div class="rb-row__control">
+          <input id="mcp-timeout" class="rb-input" type="number" name="connect_timeout"
+                 value="{{ editor.connect_timeout }}" min="1" max="120">
+        </div>
+      </div>
+      <div class="rb-row">
+        <span class="rb-row__label">State</span>
+        <div class="rb-row__control">
+          <label class="rb-check__label"><input type="checkbox" name="enabled" value="on" {{ 'checked' if editor.editing }}> Enabled after saving</label>
+        </div>
+        <div class="rb-row__action">
+          <button class="rb-btn rb-btn--secondary" type="submit">Save server</button>
+        </div>
+      </div>
+    </div>
+  </form>
+</section>

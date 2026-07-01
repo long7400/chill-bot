@@ -1,0 +1,21 @@
+{# Workflows area (Phase 7a), NEW area (red-team A5: feature gate, not parity).
+   Engine = row_bot.tasks (pure SQLite, no AppState). RUN is confirm-gated and
+   each workflow's safety_mode is surfaced (red-team S7/#8: the runner never
+   calls subprocess itself; shell is reached only via the agent tool, already
+   gated by safety_mode + LangGraph approval interrupts). Visual step-builder,
+   trigger wizard, webhook UI deferred (flagged). #}
+<section class="rb-group">
+  <header class="rb-group__head">
+    <h1 class="rb-headline">Workflows</h1>
+    <div class="rb-group__actions">
+      <a class="rb-btn rb-btn--primary" href="/area/workflows/new">+ New workflow</a>
+    </div>
+  </header>
+  <p class="rb-caption">
+    Author, run, and monitor workflows. Each workflow's <strong>safety mode</strong>
+    decides whether agent tools (including shell) are blocked, need approval, or run
+    freely. RUN confirms before firing. Advanced step types and trigger wizards
+    are deferred.
+  </p>
+  {% include "console/workflows/_main.html" %}
+</section>

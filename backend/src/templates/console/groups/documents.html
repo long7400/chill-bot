@@ -1,0 +1,144 @@
+{# Documents sub-tab (Phase 6e): embedding engine + indexed store. Heavy ops
+   (vectorize/rebuild/remove) run off-loop server-side. Cloud-model api_key is
+   shown as the env NAME only, never a value.
+   Phase 3c ruled-density: the embedding config renders as .rb-row ruled rows
+   (label | control | action); Save embedding settings + Upload & index are
+   --secondary (workhorse), Rebuild buttons stay default, Remove/Clear-all are
+   --danger. The indexed-documents list keeps its list structure (density +
+   ranks only). Orange is no longer on Save/Upload. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head"><h2 class="rb-headline">Documents</h2></header>
+  <p class="rb-caption">Upload files, choose embedding engines, rebuild indexes, and manage indexed source material.</p>
+
+  <div class="rb-check__head" style="gap:.5rem;flex-wrap:wrap">
+    <span class="rb-badge">{{ indexed_count }} indexed</span>
+    <span class="rb-badge">{{ embedding_label }}</span>
+    {% if stale %}<span class="rb-badge rb-badge--error">index stale, rebuild required</span>{% endif %}
+  </div>
+  {% if extraction %}
+  <p class="rb-caption">Extracting: {{ extraction.file }} ({{ extraction.entities or 0 }} entities) · {{ queue_length }} queued</p>
+  {% elif queue_length %}
+  <p class="rb-caption">{{ queue_length }} document(s) queued for extraction</p>
+  {% endif %}
+
+  {# ── Embedding Engine ── #}
+  <form class="rb-rows" hx-post="/area/knowledge-memory/documents/save-embedding"
+        hx-target="#group-content" hx-swap="innerHTML"
+        x-data="{provider: '{{ embedding.provider }}'}">
+    <h3 class="rb-section__title">Embedding engine</h3>
+    <div class="rb-row">
+      <label class="rb-row__label" for="emb-provider">Embedding engine</label>
+      <div class="rb-row__control">
+        <select id="emb-provider" class="rb-input" name="provider" x-model="provider">
+          <option value="local" {{ 'selected' if embedding.provider == 'local' }}>Local</option>
+          <option value="cloud" {{ 'selected' if embedding.provider == 'cloud' }}>Cloud</option>
+        </select>
+        <span class="rb-caption">Index rebuild required after changes.</span>
+      </div>
+    </div>
+
+    <div class="rb-row" x-show="provider === 'local'" x-cloak>
+      <label class="rb-row__label" for="emb-local">Local model</label>
+      <div class="rb-row__control">
+        <select id="emb-local" class="rb-input" name="local_model">
+          {% for k, label in local_options.items() %}
+          <option value="{{ k }}" {{ 'selected' if k == embedding.local_model }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="rb-row" x-show="provider === 'cloud'" x-cloak>
+      <label class="rb-row__label" for="emb-cloud">Cloud model</label>
+      <div class="rb-row__control">
+        <select id="emb-cloud" class="rb-input" name="cloud_model">
+          {% for k, label in cloud_options.items() %}
+          <option value="{{ k }}" {{ 'selected' if k == embedding.cloud_model }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <span class="rb-caption" style="color:var(--state-warn)">⚠ Cloud embeddings send document chunks and memory text to the selected provider{% if cloud_env_names and cloud_env_names.get(embedding.cloud_model) %} (key {{ cloud_env_names[embedding.cloud_model] }}){% endif %}.</span>
+      </div>
+    </div>
+
+    <div class="rb-row">
+      <label class="rb-row__label" for="emb-dim">Dimension override</label>
+      <div class="rb-row__control">
+        <input id="emb-dim" class="rb-input" type="number" name="dimension" min="0"
+               value="{{ embedding.dimension if embedding.dimension else '' }}">
+        <span class="rb-caption">0 = model default.</span>
+      </div>
+    </div>
+
+    <div class="rb-row">
+      <label class="rb-row__label" for="emb-batch">Batch size</label>
+      <div class="rb-row__control">
+        <input id="emb-batch" class="rb-input" type="number" name="batch_size" min="1" max="256"
+               value="{{ embedding.batch_size }}">
+      </div>
+      <div class="rb-row__action">
+        <label class="rb-check__label"><input type="checkbox" name="auto_unload" value="on" {{ 'checked' if embedding.auto_unload }}> Auto-unload</label>
+        <button class="rb-btn rb-btn--secondary" type="submit">Save embedding settings</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="rb-check__head" style="gap:.5rem;flex-wrap:wrap;margin-top:.5rem">
+    <form hx-post="/area/knowledge-memory/documents/rebuild-vectors"
+          hx-target="#group-content" hx-swap="innerHTML" hx-disabled-elt="button">
+      <button class="rb-btn" type="submit">Rebuild document vectors</button>
+    </form>
+    <form hx-post="/area/knowledge-memory/documents/rebuild-memory"
+          hx-target="#group-content" hx-swap="innerHTML" hx-disabled-elt="button">
+      <button class="rb-btn" type="submit">Rebuild memory vectors</button>
+    </form>
+  </div>
+
+  {# ── Upload & Index ── #}
+  <div class="rb-rows" style="margin-top:1rem">
+    <h3 class="rb-section__title">Upload &amp; index</h3>
+    <form class="rb-row" id="doc-upload" hx-post="/area/knowledge-memory/documents/upload"
+          hx-target="#group-content" hx-swap="innerHTML" hx-encoding="multipart/form-data" hx-disabled-elt="button">
+      <span class="rb-row__label">Source files</span>
+      <div class="rb-row__control">
+        <input id="doc-upload-input" class="rb-input" type="file" name="file" multiple
+               accept="{{ supported_ext }}">
+        <span class="rb-caption">Supported: {{ supported_ext }}</span>
+      </div>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--secondary" type="submit">Upload &amp; index</button>
+      </div>
+    </form>
+  </div>
+
+  {# ── Indexed Documents ── #}
+  <h3 class="rb-section__title" style="margin-top:1rem">Indexed documents</h3>
+  <div class="rb-check-list">
+    {% for f in files %}
+    <div class="rb-check">
+      <div class="rb-check__body">
+        <span class="rb-check__name" style="font-size:.9rem">{{ f.name }}</span>
+      </div>
+      <form hx-post="/area/knowledge-memory/documents/delete"
+            hx-target="#group-content" hx-swap="innerHTML"
+            hx-confirm="Remove '{{ f.name }}'? Its extracted knowledge is also removed.">
+        <input type="hidden" name="name" value="{{ f.name }}">
+        <button class="rb-btn rb-btn--danger" type="submit">Remove</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="rb-caption">No documents indexed yet.</p>
+    {% endfor %}
+  </div>
+
+  {# ── Danger Zone ── #}
+  <h3 class="rb-section__title" style="margin-top:1rem">Danger zone</h3>
+  <form hx-post="/area/knowledge-memory/documents/clear-all"
+        hx-target="#group-content" hx-swap="innerHTML"
+        hx-confirm="Clear ALL documents and their extracted knowledge? This cannot be undone.">
+    <button class="rb-btn rb-btn--danger" type="submit">Clear all documents</button>
+  </form>
+</section>

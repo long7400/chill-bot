@@ -1,0 +1,62 @@
+{# Incomplete onboarding steps (onboarding_state.onboarding_progress). Phase 8a wires the actions: each step links [Open] to
+   its config area, [Mark done]/[Skip] self-attest completion; the channels step
+   adds [Verify on Telegram] (a server-side getMe probe, red-team F9). #}
+<section class="rb-panel rb-nextsteps" id="next-steps">
+  <h2 class="rb-title">Next steps</h2>
+  {% if flash %}
+  <div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+  {% endif %}
+  {% if steps.complete %}
+  <p class="rb-caption">Onboarding complete.</p>
+  {% else %}
+  <div class="rb-progress" role="progressbar"
+       aria-valuenow="{{ steps.percent }}" aria-valuemin="0" aria-valuemax="100">
+    <span class="rb-progress__bar" style="width: {{ steps.percent }}%"></span>
+  </div>
+  <p class="rb-caption">{{ steps.done }} of {{ steps.total }} done ({{ steps.percent }}%)</p>
+  <ul class="rb-nextsteps__list">
+    {% for s in steps.steps %}
+    <li class="rb-nextsteps__item">
+      <div class="rb-nextsteps__head">
+        <span class="rb-nextsteps__title">{{ s.title }}</span>
+        <span class="rb-status-actions">
+          {% if s.route %}
+          <a class="rb-btn rb-btn--ghost" href="{{ s.route }}">Open</a>
+          {% endif %}
+          <form hx-post="/onboarding/mark" hx-target="#next-steps" hx-swap="outerHTML" style="display:inline">
+            <input type="hidden" name="step" value="{{ s.key }}">
+            <button class="rb-btn rb-btn--primary" type="submit">Mark done</button>
+          </form>
+          <form hx-post="/onboarding/mark" hx-target="#next-steps" hx-swap="outerHTML" style="display:inline">
+            <input type="hidden" name="step" value="{{ s.key }}">
+            <input type="hidden" name="skipped" value="1">
+            <button class="rb-btn" type="submit">Skip</button>
+          </form>
+        </span>
+      </div>
+      <span class="rb-nextsteps__desc rb-caption">{{ s.description }}</span>
+      {% if s.key == 'channels' %}
+      <div class="rb-nextsteps__verify">
+        <form hx-post="/onboarding/verify-telegram" hx-target="#next-steps" hx-swap="outerHTML" style="display:inline">
+          <button class="rb-btn" type="submit">Verify on Telegram</button>
+        </form>
+        {% if verify_result %}
+        {% if verify_result.ok %}
+        <span class="rb-badge rb-badge--ok">✓ Telegram bot @{{ verify_result.username }} reachable</span>
+        {% else %}
+        <span class="rb-badge rb-badge--error">
+          {% if verify_result.reason == 'not_configured' %}No Telegram bot token set. Add it in Channels.{%
+          elif verify_result.reason == 'network' %}Could not reach Telegram (network).{%
+          elif verify_result.reason == 'rate_limited' %}Telegram rate-limited the probe.{%
+          else %}Telegram returned an error{% if verify_result.status %} ({{ verify_result.status }}){% endif %}.{% endif %}
+          {% if verify_result.retry_in %} Retry in {{ verify_result.retry_in }}s.{% endif %}
+        </span>
+        {% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

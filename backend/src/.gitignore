@@ -1,0 +1,129 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+*.egg-info/
+.venv/
+.venv-linux/
+
+# OS / local IDE settings
+.DS_Store
+.idea/
+.vscode/
+
+# Node.js (WhatsApp bridge)
+channels/whatsapp_bridge/node_modules/
+src/row_bot/channels/whatsapp_bridge/node_modules/
+
+# Secrets
+api_keys.json
+credentials.json
+.env
+*.pem
+*.key
+
+# Installer build artifacts
+installer/build/
+installer/build_mac_release.ps1
+dist/
+*.app/
+*.dmg
+*.pkg
+*.zip
+*.tar.gz
+*.tgz
+*.exe
+*.msi
+*.AppImage
+*.deb
+*.rpm
+*.exp
+
+# Signing keys and CSR (NEVER commit)
+installer/apple_signing/
+installer/windows_signing/
+
+# User data (created at runtime)
+vector_store/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Runtime logs and task state
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.tmp/
+.ntm/
+test-results/
+playwright-report/
+.cache/
+
+# Backups
+*.bak*
+.tmp/
+.tmp_pytest/
+.testtmp/
+.pytest_cache/
+pytest_tmp_codex/
+pytest_*/
+test-results/
+.backups/
+.copilot_backups/
+.local/
+
+# Dev/test scripts
+seed_knowledge_graph.py
+_*.py
+!__init__.py
+scripts/simulate_update.py
+debug_tools.py
+audit_*.py
+
+# Old Streamlit app (replaced by NiceGUI in v3.0.0)
+.streamlit/
+
+# Old workflows module (replaced by tasks.py in v3.5.0)
+/src/row_bot/workflows.py
+
+# Plugin monorepo (separate repo: siddsachar/row-bot-plugins)
+monorepo/
+
+# Test files
+CLOUD_MODE_TEST_PLAN.md
+_README_OLD.md
+test_output*.txt
+amazon_*_results.png
+
+# Browser/MCP runtime traces
+.playwright-mcp/
+
+# Internal planning docs (not shipped)
+docs/ENTERPRISE_ROADMAP.md
+docs/DEVELOPER_CHECKLIST.md
+docs/DESIGNER_E2E_TEST.md
+docs/MAINTAINER_WORKFLOW.md
+docs/BUDDY_IMPLEMENTATION_PLAN.md
+docs/roadmap.md
+
+*backup_*
+
+# Harness durable layer
+harness.db
+harness.db-wal
+harness.db-shm
+scripts/bin/harness-cli
+scripts/bin/harness-cli.exe
+.claude/settings.local.json

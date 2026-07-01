@@ -1,0 +1,41 @@
+{# One search API-key ruled row: masked status + Save form + (if a key exists)
+   Clear form. The status shows only source + fingerprint (****last4); never the
+   key itself (red-team S3). Ruled density: Save form is a .rb-row (label =
+   name+status, control = password input, action = Save); Clear is a separate
+   ruled row beneath, matching the provider/ngrok pattern. Button ranks:
+   Save -> --secondary (workhorse), Clear -> --danger. SAVE_KEY_ENVS allowlist
+   gates writes at the route. #}
+<form class="rb-row"
+      hx-post="/area/tools/search/save-key"
+      hx-target="#group-content" hx-swap="innerHTML">
+  <input type="hidden" name="env" value="{{ k.env }}">
+  <div class="rb-row__label">
+    <span>{{ k.label }}</span>
+    <span class="rb-row__hint">
+      <span class="rb-badge rb-badge--{{ 'ok' if k.has_secret else 'inactive' }}">
+        {{ k.source_label if k.has_secret else 'Not saved' }}{% if k.fingerprint %} ({{ k.fingerprint }}){% endif %}
+      </span>
+    </span>
+  </div>
+  <div class="rb-row__control">
+    <input class="rb-input" type="password" name="value"
+           placeholder="Paste a new key to replace" autocomplete="off">
+  </div>
+  <div class="rb-row__action">
+    <button class="rb-btn rb-btn--secondary" type="submit">Save</button>
+  </div>
+</form>
+
+{% if k.has_secret %}
+<form class="rb-row"
+      hx-post="/area/tools/search/clear-key"
+      hx-target="#group-content" hx-swap="innerHTML"
+      onsubmit="return confirm('Clear the {{ k.label }}? This cannot be undone.')">
+  <input type="hidden" name="env" value="{{ k.env }}">
+  <span class="rb-row__label">{{ k.label }}</span>
+  <span class="rb-row__value rb-caption">Clears the saved key.</span>
+  <div class="rb-row__action">
+    <button class="rb-btn rb-btn--danger" type="submit">Clear</button>
+  </div>
+</form>
+{% endif %}

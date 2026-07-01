@@ -1,0 +1,36 @@
+{% extends "console/base.html" %}
+
+{#
+  Console shell: top status bar (polled health pills) + 7-area left-rail +
+  #content region. Rendered as a full page by every console GET (Option D);
+  <body hx-boost> swaps the page on nav, so the rail active marker is
+  server-rendered in the full response (server-authoritative, no client state).
+#}
+{% block body %}
+<div id="console" class="rb-console">
+
+  {# Diagnosis slot — moved out of the preserved ribbon (Phase 2) so a loaded
+     modal resets on nav. The modal itself is position:fixed, so DOM location
+     is irrelevant to its overlay. Idle: hidden; busy: skeleton; settled: modal. #}
+  <div id="diag-slot" class="rb-diag-slot" role="status" aria-live="polite">
+    <div class="rb-diag-skel" aria-hidden="true">
+      <div class="rb-skel rb-skel--active"></div>
+      <div class="rb-skel rb-skel--active"></div>
+      <div class="rb-skel rb-skel--active"></div>
+    </div>
+  </div>
+
+  <div class="rb-shell-body">
+    <nav id="rail" class="rb-rail" aria-label="Primary navigation">
+      {% include "console/_rail.html" %}
+    </nav>
+
+    <main id="content" class="rb-content" tabindex="-1">
+      {# content_html is set for full-page loads of an area URL (reload/direct
+         nav); absent on the initial GET /, which shows the overview board. #}
+      {% if content_html %}{{ content_html|safe }}{% else %}{% include "console/overview.html" %}{% endif %}
+    </main>
+  </div>
+
+</div>
+{% endblock %}

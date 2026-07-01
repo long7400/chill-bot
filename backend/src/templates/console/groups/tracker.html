@@ -1,0 +1,67 @@
+{# Tracker sub-tab — Phase 3c ruled-density: habit/health tracker overview.
+   The tracker is a local-only sqlite store; there is NO sync concept in the
+   source, so sync status / last-sync / manual-sync are intentionally not
+   ported (scope reduction). Enable toggle + listing + delete-all only. Stays a
+   list (rb-check-list / rb-check); density + button ranks normalize only.
+   Delete-all is --danger; the danger band uses a rb-section__title label. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <header class="rb-group__head"><h2 class="rb-headline">Tracker</h2></header>
+  <p class="rb-caption">Track recurring activities, habits, symptoms, and health events.</p>
+
+  {% if not tool_present %}
+  <div class="rb-flash rb-flash--error" role="status">Tracker tool not found.</div>
+  {% else %}
+  <div class="rb-check">
+    <form hx-post="/area/knowledge-memory/tracker/toggle"
+          hx-target="#group-content" hx-swap="innerHTML"
+          hx-trigger="change from:find input[type=checkbox]">
+      <input type="checkbox" name="enabled" {{ 'checked' if enabled }} aria-label="Enable tracker">
+    </form>
+    <div class="rb-check__body">
+      <div class="rb-check__head">
+        <span class="rb-check__name">Enable Habit Tracker</span>
+        <span class="rb-badge">{{ tracker_count }} trackers</span>
+        <span class="rb-badge">{{ total_entries }} entries</span>
+      </div>
+      {% if tool_description %}<span class="rb-check__detail rb-caption">{{ tool_description }}</span>{% endif %}
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="rb-flash rb-flash--error" role="status">Error loading trackers: {{ error }}</div>
+  {% else %}
+  <div class="rb-check-list">
+    {% for t in trackers %}
+    <div class="rb-check">
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ t.name }}</span>
+          <span class="rb-badge">{{ t.type_badge }}</span>
+        </div>
+        <span class="rb-check__detail rb-caption">{{ t.entry_count }} entries · last: {{ t.last_entry }}</span>
+      </div>
+    </div>
+    {% else %}
+    <p class="rb-caption">No trackers yet.</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Danger zone</h3>
+    <form class="rb-row" hx-post="/area/knowledge-memory/tracker/clear-all"
+          hx-target="#group-content" hx-swap="innerHTML"
+          hx-confirm="Delete ALL tracker data (every tracker and entry)? This cannot be undone.">
+      <span class="rb-row__label">All tracker data</span>
+      <span class="rb-row__value rb-caption">Every tracker and entry will be deleted. This cannot be undone.</span>
+      <div class="rb-row__action">
+        <button class="rb-btn rb-btn--danger" type="submit">Delete all tracker data</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+</section>

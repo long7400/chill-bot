@@ -1,0 +1,72 @@
+{# Search sub-tab: compression mode + 6 search/knowledge tools. Each tool has
+   an enable toggle; the two key-backed tools (Tavily, Wolfram) show a masked
+   Save/Clear ruled row. Secrets render masked-sentinel only (red-team S3).
+   Phase 3c: the compression selector moved from .rb-field card-stack to a
+   .rb-row ruled row; the tool list stays a check-list (it IS a list), with
+   the key rows inside rendered as ruled density. #}
+{% if flash %}
+<div class="rb-flash rb-flash--{{ 'ok' if flash_ok else 'error' }}" role="status">{{ flash }}</div>
+{% endif %}
+
+<section class="rb-group">
+  <p class="rb-caption">
+    {{ enabled_count }} of {{ total_count }} search &amp; knowledge tools enabled.
+  </p>
+
+  {# ── Retrieval compression ────────────────────────────────────────────── #}
+  <div class="rb-rows">
+    <h3 class="rb-section__title">Retrieval compression</h3>
+    <form class="rb-row" hx-post="/area/tools/search/set-compression"
+          hx-target="#group-content" hx-swap="innerHTML" hx-trigger="change">
+      <span class="rb-row__label">Mode</span>
+      <div class="rb-row__control">
+        <select class="rb-input" name="mode">
+          {% for value, label in compression_options %}
+          <option value="{{ value }}" {{ 'selected' if value == compression_mode }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <span class="rb-caption">Controls how search results are filtered before reaching the model.</span>
+      </div>
+    </form>
+  </div>
+
+  {# ── Tools ────────────────────────────────────────────────────────────── #}
+  <div class="rb-check-list">
+    {% for t in rows %}
+    <div class="rb-check">
+      <form hx-post="/area/tools/search/toggle-tool"
+            hx-target="#group-content" hx-swap="innerHTML"
+            hx-trigger="change from:find input[type=checkbox]">
+        <input type="hidden" name="name" value="{{ t.name }}">
+        <input type="checkbox" name="enabled" {{ 'checked' if t.enabled }}
+               aria-label="Enable {{ t.display_name }}">
+      </form>
+
+      <div class="rb-check__body">
+        <div class="rb-check__head">
+          <span class="rb-check__name">{{ t.display_name }}</span>
+          <span class="rb-badge rb-badge--{{ 'ok' if t.enabled else 'inactive' }}">
+            {{ 'Available' if t.enabled else 'Off' }}
+          </span>
+        </div>
+        {% if t.description %}
+        <span class="rb-check__detail rb-caption">{{ t.description }}</span>
+        {% endif %}
+
+        {% for k in t.key_rows %}
+          {% include "console/groups/_search_key_row.html" %}
+        {% endfor %}
+
+        {% if t.setup %}
+        <details>
+          <summary class="rb-caption">Setup instructions</summary>
+          <p class="rb-caption">{{ t.setup }}</p>
+        </details>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="rb-caption">No search tools registered.</p>
+    {% endfor %}
+  </div>
+</section>

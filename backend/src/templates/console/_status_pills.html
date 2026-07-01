@@ -1,0 +1,27 @@
+{# Health-ribbon fragment — aggregate headline + grouped drill cells. Swapped
+   into #status-pills by the 30s poll (/status) and Refresh, and server-rendered
+   on the initial shell load. Each cell is a boosted <a> into its area (audit #5
+   drill-in); shape + colour + label so meaning survives greyscale / colour
+   blindness (WCAG 1.4.1). Colour comes from a semantic-token modifier class —
+   no inline hex. `view` is status_data.ribbon_view(pills). #}
+<div class="rb-ribbon__headline rb-ribbon__headline--{{ view.headline.level }}">
+  <span class="rb-ribbon__shape" aria-hidden="true"></span>
+  <span class="rb-ribbon__headline-label">{{ view.headline.label }}</span>
+  {% if view.headline.not_setup_label %}
+  <span class="rb-ribbon__headline-note">{{ view.headline.not_setup_label }}</span>
+  {% endif %}
+</div>
+<div class="rb-ribbon__groups">
+  {% for g in view.groups %}
+  <a class="rb-health-pill rb-health-pill--{{ g.worst }}"
+     href="{{ g.route }}"
+     title="{{ g.title }}: {{ g.ready }}/{{ g.total }} ready"
+     aria-label="{{ g.title }}: {{ g.ready }} of {{ g.total }} ready">
+    <span class="rb-health-pill__shape" aria-hidden="true"></span>
+    <span class="rb-health-pill__name">{{ g.title }}</span>
+    <span class="rb-health-pill__count">{{ g.ready }}/{{ g.total }}</span>
+  </a>
+  {% else %}
+  <span class="rb-ribbon__empty rb-caption">No status yet.</span>
+  {% endfor %}
+</div>

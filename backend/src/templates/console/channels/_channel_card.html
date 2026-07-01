@@ -1,0 +1,59 @@
+{# One channel card: status row (incl. Start/Stop) + config_fields form.
+   Password fields show a masked sentinel (placeholder carries the source label
+   + fingerprint; the input itself is empty so plaintext is never prefilled);
+   text/number fields are prefilled. A Clear button is shown for EVERY env-
+   stored field that has a saved value (parity with the old Channels tab,
+   which clears user_id/phone too, not just passwords). Save writes all non-
+   empty fields.
+
+   Phase 3b ruled density: the per-channel CARD container stays (distinct
+   channels warrant grouping — genuine hierarchy), but the config_fields loop
+   is now .rb-row ruled rows (label | control | action, divide-y) instead of
+   stacked .rb-field cards. Save is --secondary (the workhorse submit, non-
+   orange — audit #4 de-overload); per-field Clear stays --danger. #}
+<section class="rb-channel-card">
+  <header class="rb-channel-card__head">
+    <span class="rb-channel-card__name">{{ c.display_name }}</span>
+    {% include "console/channels/_channel_status.html" %}
+  </header>
+
+  <form class="rb-channel-card__form"
+        hx-post="/area/channels/{{ c.name }}/save"
+        hx-target="#content" hx-swap="innerHTML">
+    {% if c.fields %}
+    <div class="rb-rows">
+      {% for f in c.fields %}
+      <div class="rb-row">
+        <label class="rb-row__label" for="ch-{{ c.name }}-{{ f.key }}">{{ f.label }}</label>
+        <div class="rb-row__control">
+          {% if f.field_type == 'password' %}
+          <input id="ch-{{ c.name }}-{{ f.key }}" class="rb-input" type="password"
+                 name="{{ f.key }}" autocomplete="off"
+                 placeholder="{{ f.source_label }}{% if f.fingerprint %} ({{ f.fingerprint }}){% endif %}">
+          {% else %}
+          <input id="ch-{{ c.name }}-{{ f.key }}" class="rb-input"
+                 type="{{ 'number' if f.field_type == 'number' else 'text' }}"
+                 name="{{ f.key }}" value="{{ f.current }}">
+          {% endif %}
+          {% if f.help_text %}<span class="rb-row__hint rb-caption">{{ f.help_text }}</span>{% endif %}
+        </div>
+        {% if f.storage == 'env' and f.has_secret %}
+        <div class="rb-row__action">
+          <button class="rb-btn rb-btn--danger" type="button"
+                  hx-post="/area/channels/{{ c.name }}/clear"
+                  hx-vals='{"env_key": "{{ f.env_key }}"}'
+                  hx-target="#content" hx-swap="innerHTML"
+                  hx-confirm="Clear the {{ f.label }}? This cannot be undone.">Clear</button>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="rb-row__action">
+      <button class="rb-btn rb-btn--secondary" type="submit">Save</button>
+    </div>
+    {% else %}
+    <p class="rb-caption">No configurable fields for this channel.</p>
+    {% endif %}
+  </form>
+</section>

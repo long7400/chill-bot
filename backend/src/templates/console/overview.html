@@ -1,0 +1,21 @@
+{# Overview readiness board (Phase 4). Rendered inside #content on GET /
+   and returned as a fragment by GET /area/overview. Six always-expanded
+   readiness cards (one per area), a Recent Events table, and a Next Steps card.
+   No hero-metric tiles; status colors only on the dots/badges. #}
+<section class="rb-overview">
+  <header class="rb-overview__head">
+    <h1 class="rb-headline">Overview</h1>
+    <p class="rb-caption">Readiness at a glance: each card drills into its area.</p>
+  </header>
+
+  <div class="rb-cards-grid">
+    {% for card in cards %}
+      {% include "console/_readiness_card.html" %}
+    {% endfor %}
+  </div>
+
+  <div class="rb-overview__columns">
+    {% include "console/_recent_events.html" %}
+    {% include "console/_next_steps.html" %}
+  </div>
+</section>

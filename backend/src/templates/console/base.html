@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  {# CSRF synchronizer token; read by the htmx configRequest listener below and
+     submitted as X-CSRFToken on every unsafe request (Phase 3 security gate). #}
+  <meta name="{{ csrf_meta_name }}" content="{{ csrf_token }}">
+  <title>{{ app_name }} · Console</title>
+
+  {# Single source of CSS truth: dark + signal-orange tokens. #}
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="icon" href="/static/favicon.ico">
+
+  {# HTMX + Alpine vendored locally with pinned SHA-384 SRI (red-team S5/C7). #}
+  <script src="/static/vendor/htmx.min.js"
+          integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+"
+          crossorigin="anonymous" defer></script>
+  <script src="/static/vendor/alpine.min.js"
+          integrity="sha384-9Ax3MmS9AClxJyd5/zafcXXjxmwFhZCdsT6HJoJjarvCaAkJlk5QDzjLJm+Wdx5F"
+          crossorigin="anonymous" defer></script>
+
+  {# Inject the CSRF token into every htmx request header. Runs after htmx loads
+     (both scripts are defer'd); the meta tag is server-rendered per session. #}
+  <script>
+    document.addEventListener('htmx:configRequest', function (evt) {
+      var meta = document.querySelector('meta[name="{{ csrf_meta_name }}"]');
+      if (meta) { evt.detail.headers['X-CSRFToken'] = meta.content; }
+    });
+  </script>
+
+  {# Loading layer + toast bus (DESIGN §7). Registers document listeners before
+     htmx's deferred script loads; they fire later on interaction, mirroring the
+     configRequest pattern above. No mid-content spinners; reduced-motion is
+     honored by the blanket prefers-reduced-motion block in tokens.css. #}
+  <script>
+    (function () {
+      // Loading layer: announce every HTMX swap target as busy to assistive
+      // tech; CSS reveals a shape-matched skeleton (#diag-slot) or dim
+      // (#status-pills). The target resolves from the triggering element's
+      // hx-target (or the element itself), covering the self-targeted status
+      // poll and the explicit-target #diag-slot / #group-content POSTs.
+      function targetOf(evt) {
+        var elt = evt.detail.elt || (evt.detail.requestConfig && evt.detail.requestConfig.elt);
+        var sel = elt && elt.getAttribute && elt.getAttribute('hx-target');
+        if (sel) { try { return document.querySelector(sel); } catch (e) { return elt; } }
+        return elt;
+      }
+      document.addEventListener('htmx:beforeRequest', function (evt) {
+        var t = targetOf(evt);
+        // Boosted <a> nav has no hx-target, so it resolves to the link itself;
+        // skip it — Phase 2 owns the nav/content loading cue, and marking a
+        // link busy is semantically odd (and no CSS keys off a[aria-busy]).
+        if (t && t.tagName !== 'A') t.setAttribute('aria-busy', 'true');
+      });
+      // Clear on completion, including transport-level failures: some htmx
+      // versions fire responseError/sendError without a trailing afterRequest,
+      // which would otherwise leave the target stuck aria-busy ("perpetually
+      // loading"). afterRequest still fires for normal success/error responses.
+      ['htmx:afterRequest', 'htmx:responseError', 'htmx:sendError'].forEach(function (ev) {
+        document.addEventListener(ev, function (evt) {
+          var t = targetOf(evt);
+          if (t) t.removeAttribute('aria-busy');
+        });
+      });
+
+      // Focus management on boosted rail nav (WCAG 2.4.7 + DESIGN §10/§11). A
+      // boosted <a> swaps the whole page; after it settles, move keyboard focus to
+      // the top of the new view (#content, tabindex=-1) so an operator is never
+      // stranded on the rail link they just clicked. Fragment swaps — the status
+      // poll, #diag-slot POSTs, the #toasts OOB — are <button>/<form>-triggered,
+      // never <a>, so they never set the pending flag. Focusing a tabindex=-1
+      // container shows no ring and doesn't trap: the next Tab walks into the view.
+      // (The skip link also carries hx-boost="false", so it never trips this.)
+      var navSwapPending = false;
+      document.addEventListener('htmx:beforeRequest', function (evt) {
+        // Reset first: if a boosted <a> nav failed or was aborted, no afterSettle
+        // ever fired and the flag would stay true — so a later swap's afterSettle
+        // (e.g. the 30s status poll) would then steal focus to #content. Every
+        // swap is preceded by its own beforeRequest, so resetting here confines
+        // the flag to the single request it describes. (Clearing on afterRequest
+        // instead would be wrong: afterRequest fires before afterSettle, so it
+        // would suppress this nav's own focus move.)
+        navSwapPending = false;
+        var elt = evt.detail.elt;
+        if (elt && elt.tagName === 'A') navSwapPending = true;
+      });
+      document.addEventListener('htmx:afterSettle', function () {
+        if (!navSwapPending) return;
+        navSwapPending = false;
+        var main = document.getElementById('content');
+        if (main) main.focus();
+      });
+
+      // Dirty indicator (Phase 3c): mark a form carrying uncommitted edits; the
+      // CSS shows a warn dot beside the row's action (never color-alone — the
+      // glyph carries the meaning). Cleared on submit (htmx:beforeRequest); a
+      // successful save replaces the form's DOM (fresh, no marker) and a failed
+      // submit keeps the edits + the toast reports the outcome.
+      function markDirty(evt) {
+        var tgt = evt.target;
+        var f = tgt && tgt.closest && tgt.closest('form');
+        if (f) f.setAttribute('data-dirty', '');
+      }
+      document.addEventListener('input', markDirty);
+      document.addEventListener('change', markDirty);
+      document.addEventListener('htmx:beforeRequest', function (evt) {
+        var elt = evt.detail.elt;
+        var f = elt && elt.closest && elt.closest('form');
+        if (f) f.removeAttribute('data-dirty');
+      });
+
+      // Toast bus: wire auto-dismiss (4s, 8s for errors) + close on every toast,
+      // including those inserted out-of-band by POST responses. afterSettle
+      // fires after the OOB swap so toasts are caught regardless of load order.
+      function dismissToast(t) {
+        if (!t || !t.parentNode) return;
+        t.style.transition = 'opacity 160ms ease, transform 160ms ease';
+        t.style.opacity = '0';
+        t.style.transform = 'translateX(120%)';
+        setTimeout(function () { if (t.parentNode) t.remove(); }, 180);
+      }
+      document.addEventListener('htmx:afterSettle', function () {
+        document.querySelectorAll('.rb-toast:not([data-toast-ready])').forEach(function (t) {
+          t.setAttribute('data-toast-ready', '');
+          var ms = t.classList.contains('rb-toast--error') ? 8000 : 4000;
+          setTimeout(function () { dismissToast(t); }, ms);
+          var btn = t.querySelector('.rb-toast__close');
+          if (btn) btn.addEventListener('click', function () { dismissToast(t); });
+        });
+      });
+
+      // Off-canvas rail drawer (Phase 5; hardened Phase 6: full Tab focus-trap +
+      // debounced resize). Below 860px the rail becomes a drawer toggled by
+      // #rail-toggle. State lives on <body class="rb-drawer-open">; the <body>
+      // element survives boosted nav (only its children swap), so the state is
+      // stable while #rail re-renders per nav. The toggle + backdrop ride the
+      // hx-preserve'd ribbon. Listeners are document-level (registered once on
+      // full load; boosted swaps never re-run this head script), so they fire for
+      // every swap. Background scroll-lock is CSS (body.rb-drawer-open
+      // .rb-content { overflow:hidden }). Reduced motion: CSS zeroes the slide.
+      var DRAWER_OPEN = 'rb-drawer-open';
+      function drawerIsOpen() { return document.body.classList.contains(DRAWER_OPEN); }
+      function setToggle(expanded) {
+        var t = document.getElementById('rail-toggle');
+        if (t) t.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      }
+      function drawerTabables() {
+        // Focusable descendants of the drawer. The rail is link-only; the filter
+        // drops anything hidden/disabled so the trap wraps on live targets.
+        return Array.prototype.slice.call(
+          document.querySelectorAll('#rail a[href], #rail button, #rail [tabindex]')
+        ).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+      }
+      function openDrawer() {
+        document.body.classList.add(DRAWER_OPEN);
+        setToggle(true);
+        var first = document.querySelector('#rail .rb-rail__link');
+        if (first) first.focus();          // land keyboard focus inside the drawer
+      }
+      function closeDrawer() {
+        if (!drawerIsOpen()) return;
+        document.body.classList.remove(DRAWER_OPEN);
+        setToggle(false);
+        var t = document.getElementById('rail-toggle');
+        if (t) t.focus();                  // return focus to the trigger
+      }
+      document.addEventListener('click', function (evt) {
+        if (evt.target.closest('#rail-toggle')) {
+          evt.preventDefault();
+          drawerIsOpen() ? closeDrawer() : openDrawer();
+        } else if (evt.target.closest('.rb-rail-backdrop')) {
+          closeDrawer();                    // scrim tap closes
+        } else if (evt.target.closest('#rail .rb-rail__link')) {
+          closeDrawer();                    // picking a destination closes the drawer
+        }
+      });
+      document.addEventListener('keydown', function (evt) {
+        if (evt.key === 'Escape' && drawerIsOpen()) { closeDrawer(); return; }
+        // Tab focus-trap (WCAG 2.4.3): while the drawer is open, Tab/Shift-Tab
+        // cycle within it instead of escaping into the (covered) page behind —
+        // mirrors the diagnosis modal trap. Esc returns focus to the toggle.
+        if (evt.key === 'Tab' && drawerIsOpen()) {
+          var f = drawerTabables();
+          if (f.length) {
+            var first = f[0], last = f[f.length - 1];
+            if (evt.shiftKey && document.activeElement === first) {
+              evt.preventDefault(); last.focus();
+            } else if (!evt.shiftKey && document.activeElement === last) {
+              evt.preventDefault(); first.focus();
+            }
+          }
+        }
+      });
+      // If the viewport widens past the drawer breakpoint while open, close it —
+      // there is no drawer at desktop widths, so the overlay must not linger.
+      // Debounced (Phase 6): the raw resize event fires continuously during a
+      // drag; a short timer avoids running the matchMedia check dozens of times.
+      var resizeTimer = null;
+      window.addEventListener('resize', function () {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (drawerIsOpen() && window.matchMedia('(min-width: 861px)').matches) {
+            closeDrawer();
+          }
+        }, 150);
+      });
+    })();
+  </script>
+</head>
+{# hx-boost on <body>: every GET nav link (<a href>) becomes an ajax body-swap
+   with auto history, so reload / direct-nav / back-forward always render the
+   full page the server returns. POST forms + polls keep their own hx-target. #}
+<body hx-boost="true">
+  {# Skip-to-content link (WCAG 2.4.1 bypass blocks). Off-screen until keyboard
+     focus reveals it; jumps to #content (tabindex=-1) so the rail + ribbon are
+     skippable. hx-boost="false" keeps it a native same-page fragment jump — not
+     an ajax nav — so the browser owns the focus move (no htmx:beforeRequest). #}
+  <a class="rb-skip-link" href="#content" hx-boost="false">Skip to content</a>
+  {% include "console/_toasts.html" %}
+  {# Persistent MONITOR ribbon — body-level + hx-preserve so it survives boosted
+     nav (Phase 2). Rendered before #console so it stays pinned at the top. #}
+  {% include "console/_status_bar.html" %}
+  {% block body %}{% endblock %}
+</body>
+</html>

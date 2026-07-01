@@ -1,0 +1,14 @@
+{# Global toast bus (DESIGN §7). A single hx-preserve'd stack mounted once in
+   base.html's <body>, so it survives Option-D boosted navigation: hx-preserve
+   keeps the live element across the body swap, and the empty container each GET
+   returns is ignored in favor of the preserved one. POST responses append
+   toasts here via hx-swap-oob "beforeend:#toasts"; GETs never carry
+   hx-swap-oob (Option D invariant).
+
+   The stack is a layout wrapper ONLY — it is not itself a live region. Each
+   toast carries its own role (status/alert), which is an implicit live region,
+   so it announces itself exactly once on insertion. A container-level
+   aria-live would double-announce alongside the toast's own role (especially
+   role=alert error toasts). Auto-dismiss + close are wired by base.html's
+   htmx:afterSettle listener. #}
+<div id="toasts" class="rb-toast-stack" hx-preserve="true"></div>
