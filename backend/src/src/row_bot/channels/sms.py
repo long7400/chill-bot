@@ -36,6 +36,7 @@ from row_bot.channels.auth_store import get_channel_secret
 from row_bot.channels import commands as ch_commands
 from row_bot.channels import auth as ch_auth
 from row_bot.channels import config as ch_config
+from row_bot.channels import task_approval as task_approval_helpers
 from row_bot.threads import _save_thread_meta
 
 log = logging.getLogger("row_bot.sms")
@@ -48,7 +49,6 @@ _running = False
 _webhook_public_url: str | None = None  # main-app tunnel URL (set by start_bot)
 _route_mounted = False                  # /sms route registered on Starlette app
 _pending_interrupts: dict[str, dict] = {}   # phone_number → interrupt_data
-_pending_task_approvals: dict[str, dict] = {}  # phone_number → {resume_token, task_name, _ts}
 _pending_lock = threading.Lock()
 
 SMS_MAX_LEN = 1600  # Twilio max segment length
@@ -395,36 +395,26 @@ async def _handle_inbound_sms(request) -> Any:
         return Response("<Response/>", media_type=_XML)
 
     # Check pending task approvals first (background workflows)
-    from row_bot.channels import approval as approval_helpers
-    with _pending_lock:
-        task_approval = _pending_task_approvals.get(from_number)
-    if task_approval:
-        decision = approval_helpers.is_approval_text(body)
-        if decision is not None:
-            with _pending_lock:
-                _pending_task_approvals.pop(from_number, None)
-            try:
-                from row_bot.tasks import respond_to_approval
-                loop = asyncio.get_event_loop()
-                result = await loop.run_in_executor(
-                    None,
-                    lambda: respond_to_approval(
-                        task_approval["resume_token"], decision,
-                        note=f"{'Approved' if decision else 'Denied'} via SMS",
-                        source="sms",
-                    ),
-                )
-                action = "✅ Approved" if decision else "❌ Denied"
-                if result:
-                    _send_reply(from_number,
-                                f"{action} — {task_approval['task_name']}")
+    if task_approval_helpers.get("sms", from_number):
+        try:
+            loop = asyncio.get_event_loop()
+            outcome = await loop.run_in_executor(
+                None,
+                lambda: task_approval_helpers.handle_default_text_decision(
+                    "sms", from_number, body,
+                ),
+            )
+            if outcome.status != "ignored":
+                action = "✅ Approved" if outcome.approved else "❌ Denied"
+                if outcome.processed:
+                    _send_reply(from_number, f"{action} — {outcome.task_name}")
                 else:
                     _send_reply(from_number,
                                 "Could not process approval — it may have expired.")
-            except Exception as exc:
-                log.error("Task approval error: %s", exc)
-                _send_reply(from_number,
-                            f"Error processing approval: {exc}")
+                return Response("<Response/>", media_type=_XML)
+        except Exception as exc:
+            log.error("Task approval error: %s", exc)
+            _send_reply(from_number, f"Error processing approval: {exc}")
             return Response("<Response/>", media_type=_XML)
 
     # Check pending live-chat interrupts
@@ -752,13 +742,10 @@ class SMSChannel(Channel):
         text = f"Approval: {task_name}\n{message}\nReply YES or NO."
         try:
             send_outbound(str(target), text)
-            import time as _time
-            with _pending_lock:
-                _pending_task_approvals[str(target)] = {
-                    "resume_token": resume_token,
-                    "task_name": task_name,
-                    "_ts": _time.time(),
-                }
+            task_approval_helpers.register(
+                "sms", str(target),
+                resume_token=resume_token, task_name=task_name,
+            )
             return str(target)
         except Exception as exc:
             log.warning("Failed to send SMS approval: %s", exc)
@@ -768,8 +755,7 @@ class SMSChannel(Channel):
                                 status: str,
                                 source: str = "") -> None:
         """Clear pending task approval and notify that it was resolved elsewhere."""
-        with _pending_lock:
-            _pending_task_approvals.pop(message_ref, None)
+        task_approval_helpers.discard("sms", message_ref)
         action = "Approved" if status == "approved" else "Denied"
         try:
             send_outbound(message_ref,
