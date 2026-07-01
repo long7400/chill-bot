@@ -113,7 +113,7 @@ plotly
 kaleido
 # ── Messaging Channels ─────────────────────────────────────────────────────
 python-telegram-bot
-slack-bolt>=1.28.0
+slack-bolt>=1.29.0
 twilio
 discord.py>=2.7.1
 
