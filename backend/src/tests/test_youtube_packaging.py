@@ -1,6 +1,9 @@
 from pathlib import Path
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
 def test_youtube_transcript_runtime_dependency_is_packaged():
     requirements = Path("requirements.txt").read_text(encoding="utf-8").splitlines()
     normalized = {
@@ -22,7 +25,7 @@ def test_youtube_tool_uses_transcript_loader():
 
 def test_runtime_dependency_verifier_covers_shipped_feature_groups():
     verifier = Path("scripts/verify_runtime_dependencies.py").read_text(encoding="utf-8")
-    ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 
     for group in ("core", "providers", "tools", "channels", "voice", "embeddings", "youtube"):
         assert f'"{group}"' in verifier
@@ -30,4 +33,4 @@ def test_runtime_dependency_verifier_covers_shipped_feature_groups():
     assert '"httpx"' in verifier
     assert '"youtube_transcript_api"' in verifier
     assert "python scripts/verify_runtime_dependencies.py" in ci
-    assert not Path(".github/workflows/release.yml").exists()
+    assert not (REPO_ROOT / ".github/workflows/release.yml").exists()

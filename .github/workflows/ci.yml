@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/**"
+      - "backend/src/**"
+      - "frontend/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/**"
+      - "backend/src/**"
+      - "frontend/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend / Python runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend/src
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/src/requirements.txt
+
+      - name: Install Linux runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libegl1 libglib2.0-0 libxcb-cursor0 libportaudio2
+
+      - name: Install Python packages
+        run: python -m pip install -r requirements.txt pytest
+
+      - name: Verify required runtime dependencies
+        run: python scripts/verify_runtime_dependencies.py
+
+      - name: Compile backend sources
+        run: python -m compileall -q src/row_bot scripts tests/test_row_bot_runtime_brand_assets.py
+
+      - name: Focused backend tests
+        run: python -m pytest -q tests/test_row_bot_runtime_brand_assets.py tests/test_startup_hardening.py tests/test_app_port.py
+
+  frontend:
+    name: Frontend / Next.js console
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install frontend packages
+        run: bun install --frozen-lockfile
+
+      - name: Lint frontend
+        run: bun run lint
+
+      - name: Typecheck frontend
+        run: bun run typecheck
+
+      - name: Build frontend
+        run: bun run build

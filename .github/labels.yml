@@ -34,6 +34,15 @@
 - name: python
   color: 3572A5
   description: Python dependency or implementation work
+- name: backend
+  color: 3572A5
+  description: Backend runtime or API work under backend/src
+- name: frontend
+  color: 3178c6
+  description: Frontend console work under frontend
+- name: typescript
+  color: 3178c6
+  description: TypeScript or Next.js implementation work
 - name: github-actions
   color: 2088ff
   description: GitHub Actions dependency or workflow work

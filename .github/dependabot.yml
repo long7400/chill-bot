@@ -1,13 +1,22 @@
 version: 2
 updates:
   - package-ecosystem: pip
-    directory: /
+    directory: /backend/src
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     labels:
       - dependencies
       - python
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - frontend
 
   - package-ecosystem: github-actions
     directory: /

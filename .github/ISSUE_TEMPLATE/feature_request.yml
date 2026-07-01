@@ -22,6 +22,8 @@ body:
     attributes:
       label: Area
       options:
+        - Frontend console
+        - Backend runtime / API
         - Agent / tools
         - Tool Recipes / extensibility
         - Memory / knowledge graph

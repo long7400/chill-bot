@@ -1,5 +1,5 @@
 name: Bug report
-description: Report something broken in Row-Bot
+description: Report something broken in Chill-Bot
 title: "bug: "
 labels: [bug, needs-triage]
 body:
@@ -27,8 +27,19 @@ body:
   - type: input
     id: version
     attributes:
-      label: Row-Bot version
+      label: Chill-Bot version
       placeholder: v4.0.1
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Frontend console
+        - Backend runtime / API
+        - Skills / tool guides
+        - Channels / integrations
+        - Packaging / deployment
+        - Unknown
   - type: dropdown
     id: os
     attributes:
