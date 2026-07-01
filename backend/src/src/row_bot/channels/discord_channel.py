@@ -36,6 +36,7 @@ from row_bot.channels.base import Channel, ChannelCapabilities, ConfigField
 from row_bot.channels.auth_store import get_channel_secret
 from row_bot.channels import commands as ch_commands
 from row_bot.channels import auth as ch_auth
+from row_bot.channels import task_approval as task_approval_helpers
 from row_bot.threads import _save_thread_meta
 
 log = logging.getLogger("row_bot.discord")
@@ -48,7 +49,6 @@ _running = False
 _bot_loop: asyncio.AbstractEventLoop | None = None
 _bot_thread: threading.Thread | None = None
 _pending_interrupts: dict[int, dict] = {}   # channel_id → interrupt_data
-_pending_task_approvals: dict[int, dict] = {}  # channel_id → {resume_token, task_name, _ts}
 _pending_lock = threading.Lock()
 
 DISCORD_MAX_LEN = 2000  # Discord message character limit
@@ -381,9 +381,8 @@ def send_outbound(channel_id: int, text: str) -> None:
 def _resolve_dm_channel_id(user_id: int) -> int:
     """Return the DM channel ID for a Discord user ID.
 
-    Opens (or reuses) a DM channel and returns its integer ID so
-    ``_pending_task_approvals`` keys match the ``channel_id`` seen
-    in ``on_message``.
+    Opens (or reuses) a DM channel and returns its integer ID so task approval
+    lookups match the ``channel_id`` seen in ``on_message``.
     """
     if not _running or _client is None:
         return user_id  # best-effort fallback
@@ -531,35 +530,26 @@ async def start_bot() -> bool:
                 return
 
             # Check pending task approvals first (background workflows)
-            from row_bot.channels import approval as approval_helpers
-            with _pending_lock:
-                task_approval = _pending_task_approvals.get(channel_id)
-            if task_approval:
-                decision = approval_helpers.is_approval_text(text)
-                if decision is not None:
-                    with _pending_lock:
-                        _pending_task_approvals.pop(channel_id, None)
-                    try:
-                        from row_bot.tasks import respond_to_approval
-                        result = await asyncio.get_event_loop().run_in_executor(
-                            None,
-                            lambda: respond_to_approval(
-                                task_approval["resume_token"], decision,
-                                note=f"{'Approved' if decision else 'Denied'} via Discord",
-                                source="discord",
-                            ),
-                        )
-                        action = "✅ Approved" if decision else "❌ Denied"
-                        if result:
-                            await message.channel.send(
-                                f"{action} — {task_approval['task_name']}")
+            if task_approval_helpers.get("discord", channel_id):
+                try:
+                    outcome = await asyncio.get_event_loop().run_in_executor(
+                        None,
+                        lambda: task_approval_helpers.handle_default_text_decision(
+                            "discord", channel_id, text,
+                        ),
+                    )
+                    if outcome.status != "ignored":
+                        action = "✅ Approved" if outcome.approved else "❌ Denied"
+                        if outcome.processed:
+                            await message.channel.send(f"{action} — {outcome.task_name}")
                         else:
                             await message.channel.send(
                                 "⚠️ Could not process approval — it may have expired.")
-                    except Exception as exc:
-                        log.error("Task approval error: %s", exc)
-                        await message.channel.send(
-                            f"⚠️ Error processing approval: {exc}")
+                        return
+                except Exception as exc:
+                    log.error("Task approval error: %s", exc)
+                    await message.channel.send(
+                        f"⚠️ Error processing approval: {exc}")
                     return
 
             # Check pending live-chat interrupts
@@ -1041,13 +1031,10 @@ class DiscordChannel(Channel):
         try:
             dm_channel_id = _resolve_dm_channel_id(int(target))
             send_outbound(dm_channel_id, text)
-            import time as _time
-            with _pending_lock:
-                _pending_task_approvals[dm_channel_id] = {
-                    "resume_token": resume_token,
-                    "task_name": task_name,
-                    "_ts": _time.time(),
-                }
+            task_approval_helpers.register(
+                "discord", dm_channel_id,
+                resume_token=resume_token, task_name=task_name,
+            )
             return str(dm_channel_id)
         except Exception as exc:
             log.warning("Failed to send Discord approval: %s", exc)
@@ -1061,8 +1048,7 @@ class DiscordChannel(Channel):
             ref_int = int(message_ref)
         except (ValueError, TypeError):
             return
-        with _pending_lock:
-            _pending_task_approvals.pop(ref_int, None)
+        task_approval_helpers.discard("discord", ref_int)
         action = "Approved ✅" if status == "approved" else "Denied ❌"
         try:
             send_outbound(ref_int,

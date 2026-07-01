@@ -27,6 +27,7 @@ Required keys (stored via api_keys):
 from __future__ import annotations
 
 import asyncio
+import json as _json
 import logging
 import os
 import queue
@@ -40,6 +41,7 @@ from row_bot.channels.base import Channel, ChannelCapabilities, ConfigField
 from row_bot.channels.auth_store import get_channel_secret
 from row_bot.channels import commands as ch_commands
 from row_bot.channels import auth as ch_auth
+from row_bot.channels import task_approval as task_approval_helpers
 from row_bot.threads import _save_thread_meta, _list_threads
 
 log = logging.getLogger("row_bot.slack")
@@ -98,8 +100,6 @@ _running = False
 _bot_loop: asyncio.AbstractEventLoop | None = None
 _bot_user_id: str | None = None         # Bot's own user ID (to ignore own msgs)
 _pending_interrupts: dict[str, dict] = {}   # channel_id → interrupt_data
-_pending_task_approvals: dict[str, dict] = {}  # message_ts → {resume_token, task_name, dm_channel_id, _ts}
-_approval_by_channel: dict[str, str] = {}        # dm_channel_id → message_ts (secondary index)
 _pending_lock = threading.Lock()
 
 
@@ -442,6 +442,26 @@ def _send_and_capture_channel(target: str, text: str,
     return fut.result(timeout=30)
 
 
+def _encode_approval_ref(dm_channel_id: str, message_ts: str) -> str:
+    """Encode the durable Slack approval message reference."""
+    return _json.dumps(
+        {"channel": str(dm_channel_id), "ts": str(message_ts)},
+        separators=(",", ":"),
+    )
+
+def _decode_approval_ref(message_ref: str) -> tuple[str | None, str]:
+    """Return ``(dm_channel_id, message_ts)`` for new and legacy refs."""
+    try:
+        data = _json.loads(message_ref)
+    except (TypeError, ValueError):
+        return None, str(message_ref)
+    if isinstance(data, dict):
+        dm_channel_id = data.get("channel")
+        message_ts = data.get("ts")
+        if dm_channel_id and message_ts:
+            return str(dm_channel_id), str(message_ts)
+    return None, str(message_ref)
+
 def send_photo(channel_id: str, file_path: str,
                caption: str | None = None) -> None:
     """Upload and send a photo to a Slack channel/DM."""
@@ -529,50 +549,37 @@ async def _handle_dm(event: dict, say, client) -> None:
     if text.lower().startswith("/new"):
         _new_thread(channel_id)
 
-    # Check pending task approvals first (background workflows)
     from row_bot.channels import approval as approval_helpers
-    with _pending_lock:
-        _ts_key = _approval_by_channel.get(channel_id)
-        task_approval = _pending_task_approvals.get(_ts_key) if _ts_key else None
-    if task_approval:
-        decision = approval_helpers.is_approval_text(text)
-        if decision is not None:
-            with _pending_lock:
-                _pending_task_approvals.pop(_ts_key, None)
-                _approval_by_channel.pop(channel_id, None)
-            try:
-                from row_bot.tasks import respond_to_approval
-                loop = asyncio.get_event_loop()
-                result = await loop.run_in_executor(
-                    None,
-                    lambda: respond_to_approval(
-                        task_approval["resume_token"], decision,
-                        note=f"{'Approved' if decision else 'Denied'} via Slack",
-                        source="slack",
-                    ),
-                )
-                action = "✅ Approved" if decision else "❌ Denied"
-                if result:
-                    # Edit the original button message to show resolution
-                    if _ts_key:
-                        try:
-                            _update_message_blocks(
-                                channel_id, _ts_key,
-                                f"{action} — {task_approval['task_name']}",
-                            )
-                        except Exception:
-                            await say(f"{action} — {task_approval['task_name']}",
-                                      channel=channel_id)
-                    else:
-                        await say(f"{action} — {task_approval['task_name']}",
+    # Check pending task approvals first (background workflows)
+    if task_approval_helpers.get("slack", channel_id):
+        try:
+            loop = asyncio.get_event_loop()
+            outcome = await loop.run_in_executor(
+                None,
+                lambda: task_approval_helpers.handle_default_text_decision(
+                    "slack", channel_id, text,
+                ),
+            )
+            if outcome.status != "ignored":
+                action = "✅ Approved" if outcome.approved else "❌ Denied"
+                if outcome.processed:
+                    try:
+                        _update_message_blocks(
+                            channel_id,
+                            outcome.pending.message_ref if outcome.pending else "",
+                            f"{action} — {outcome.task_name}",
+                        )
+                    except Exception:
+                        await say(f"{action} — {outcome.task_name}",
                                   channel=channel_id)
                 else:
                     await say("⚠️ Could not process approval — it may have expired.",
                               channel=channel_id)
-            except Exception as exc:
-                log.error("Task approval error: %s", exc)
-                await say(f"⚠️ Error processing approval: {exc}",
-                          channel=channel_id)
+                return
+        except Exception as exc:
+            log.error("Task approval error: %s", exc)
+            await say(f"⚠️ Error processing approval: {exc}",
+                      channel=channel_id)
             return
 
     # Check pending live-chat interrupts
@@ -853,18 +860,12 @@ async def _handle_dm(event: dict, say, client) -> None:
 
 async def _handle_approval_button(body: dict, client, *, approved: bool) -> None:
     """Handle a Block Kit approval button press (task_approve / task_deny)."""
-    action = body.get("actions", [{}])[0]
-    resume_token = action.get("value", "")
     message = body.get("message", {})
     msg_ts = message.get("ts", "")
     channel_id = body.get("channel", {}).get("id", "")
 
-    with _pending_lock:
-        info = _pending_task_approvals.pop(msg_ts, None)
-        if info:
-            _approval_by_channel.pop(info.get("dm_channel_id", ""), None)
-
-    if info is None:
+    pending = task_approval_helpers.consume("slack", msg_ts)
+    if pending is None:
         # Already handled (e.g. via text reply or another channel)
         try:
             await client.chat_update(
@@ -876,7 +877,7 @@ async def _handle_approval_button(body: dict, client, *, approved: bool) -> None
             pass
         return
 
-    task_name = info.get("task_name", "Task")
+    task_name = pending.task_name or "Task"
     status_text = f"{'Approved ✅' if approved else 'Denied ❌'} — {task_name}"
 
     # Edit the message to show resolution (remove buttons)
@@ -888,31 +889,27 @@ async def _handle_approval_button(body: dict, client, *, approved: bool) -> None
     except Exception as exc:
         log.warning("Failed to update Slack approval message: %s", exc)
 
-    # Run respond_to_approval in executor to avoid blocking
     try:
-        from row_bot.tasks import respond_to_approval
         loop = asyncio.get_event_loop()
-        result = await loop.run_in_executor(
+        outcome = await loop.run_in_executor(
             None,
-            lambda: respond_to_approval(
-                info["resume_token"], approved,
-                note=f"{'Approved' if approved else 'Denied'} via Slack",
-                source="slack",
-            ),
+            lambda: task_approval_helpers.respond_to_pending(pending, approved),
         )
-        if not result:
-            try:
-                await client.chat_postMessage(
-                    channel=channel_id,
-                    text="⚠️ Could not process approval — it may have expired.",
-                )
-            except Exception:
-                pass
     except Exception as exc:
         log.error("Task approval error (button): %s", exc)
         try:
             await client.chat_postMessage(
                 channel=channel_id, text=f"⚠️ Error: {exc}",
+            )
+        except Exception:
+            pass
+        return
+
+    if outcome.status == "expired_or_resolved":
+        try:
+            await client.chat_postMessage(
+                channel=channel_id,
+                text="⚠️ Could not process approval — it may have expired.",
             )
         except Exception:
             pass
@@ -1327,16 +1324,13 @@ class SlackChannel(Channel):
             dm_channel_id, msg_ts = _send_and_capture_channel(
                 str(target), fallback_text, blocks=blocks,
             )
-            import time as _time
-            with _pending_lock:
-                _pending_task_approvals[msg_ts] = {
-                    "resume_token": resume_token,
-                    "task_name": task_name,
-                    "dm_channel_id": dm_channel_id,
-                    "_ts": _time.time(),
-                }
-                _approval_by_channel[dm_channel_id] = msg_ts
-            return msg_ts
+            task_approval_helpers.register(
+                "slack", msg_ts,
+                resume_token=resume_token, task_name=task_name,
+                aliases=[dm_channel_id],
+                metadata={"dm_channel_id": dm_channel_id},
+            )
+            return _encode_approval_ref(dm_channel_id, msg_ts)
         except Exception as exc:
             log.warning("Failed to send Slack approval: %s", exc)
             return None
@@ -1345,19 +1339,18 @@ class SlackChannel(Channel):
                                 status: str,
                                 source: str = "") -> None:
         """Edit the original Block Kit message to show resolution status."""
-        with _pending_lock:
-            info = _pending_task_approvals.pop(message_ref, None)
-            if info:
-                _approval_by_channel.pop(info.get("dm_channel_id", ""), None)
+        ref_dm_channel, msg_ts = _decode_approval_ref(message_ref)
+        info = task_approval_helpers.discard("slack", msg_ts)
         action = "Approved ✅" if status == "approved" else "Denied ❌"
-        task_name = info["task_name"] if info else "Task"
+        task_name = info.task_name if info else "Task"
         msg = f"{action} — {task_name}"
         if source:
             msg += f" (via {source})"
-        dm_channel = info.get("dm_channel_id") if info else None
-        if dm_channel and message_ref:
+        dm_channel = info.metadata.get("dm_channel_id") if info else None
+        dm_channel = dm_channel or ref_dm_channel
+        if dm_channel and msg_ts:
             try:
-                _update_message_blocks(dm_channel, message_ref, msg)
+                _update_message_blocks(dm_channel, msg_ts, msg)
                 return
             except Exception:
                 pass

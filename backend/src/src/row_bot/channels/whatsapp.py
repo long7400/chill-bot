@@ -46,6 +46,7 @@ from row_bot.channels.auth_store import get_channel_secret
 from row_bot.channels import commands as ch_commands
 from row_bot.channels import auth as ch_auth
 from row_bot.channels import config as ch_config
+from row_bot.channels import task_approval as task_approval_helpers
 from row_bot.data_paths import get_row_bot_data_dir
 from row_bot.runtime_paths import app_root
 from row_bot.threads import _save_thread_meta
@@ -151,7 +152,6 @@ _qr_code: str | None = None            # Latest QR code string for UI display
 _reader_thread: threading.Thread | None = None
 _writer_lock = threading.Lock()
 _pending_interrupts: dict[str, dict] = {}
-_pending_task_approvals: dict[str, dict] = {}  # chat_id → {resume_token, task_name, _ts}
 _pending_lock = threading.Lock()
 _msg_id_counter = 0
 _pending_responses: dict[int, threading.Event] = {}
@@ -704,32 +704,22 @@ def _process_inbound(data: dict) -> None:
         return
 
     # Check pending task approvals first (background workflows)
-    from row_bot.channels import approval as approval_helpers
-    with _pending_lock:
-        task_approval = _pending_task_approvals.get(chat_id)
-    if task_approval:
-        decision = approval_helpers.is_approval_text(body)
-        if decision is not None:
-            with _pending_lock:
-                _pending_task_approvals.pop(chat_id, None)
-            try:
-                from row_bot.tasks import respond_to_approval
-                result = respond_to_approval(
-                    task_approval["resume_token"], decision,
-                    note=f"{'Approved' if decision else 'Denied'} via WhatsApp",
-                    source="whatsapp",
-                )
-                action = "✅ Approved" if decision else "❌ Denied"
-                if result:
-                    _send_message_sync(chat_id,
-                                       f"{action} — {task_approval['task_name']}")
+    if task_approval_helpers.get("whatsapp", chat_id):
+        try:
+            outcome = task_approval_helpers.handle_default_text_decision(
+                "whatsapp", chat_id, body,
+            )
+            if outcome.status != "ignored":
+                action = "✅ Approved" if outcome.approved else "❌ Denied"
+                if outcome.processed:
+                    _send_message_sync(chat_id, f"{action} — {outcome.task_name}")
                 else:
                     _send_message_sync(chat_id,
                                        "⚠️ Could not process approval — it may have expired.")
-            except Exception as exc:
-                log.error("Task approval error: %s", exc)
-                _send_message_sync(chat_id,
-                                   f"⚠️ Error processing approval: {exc}")
+                return
+        except Exception as exc:
+            log.error("Task approval error: %s", exc)
+            _send_message_sync(chat_id, f"⚠️ Error processing approval: {exc}")
             return
 
     # Check pending live-chat interrupts
@@ -1548,13 +1538,10 @@ class WhatsAppChannel(Channel):
         )
         try:
             send_outbound(str(target), text)
-            import time as _time
-            with _pending_lock:
-                _pending_task_approvals[str(target)] = {
-                    "resume_token": resume_token,
-                    "task_name": task_name,
-                    "_ts": _time.time(),
-                }
+            task_approval_helpers.register(
+                "whatsapp", str(target),
+                resume_token=resume_token, task_name=task_name,
+            )
             return str(target)
         except Exception as exc:
             log.warning("Failed to send WhatsApp approval: %s", exc)
@@ -1564,8 +1551,7 @@ class WhatsAppChannel(Channel):
                                 status: str,
                                 source: str = "") -> None:
         """Clear pending task approval and notify that it was resolved elsewhere."""
-        with _pending_lock:
-            _pending_task_approvals.pop(message_ref, None)
+        task_approval_helpers.discard("whatsapp", message_ref)
         action = "Approved ✅" if status == "approved" else "Denied ❌"
         try:
             send_outbound(message_ref,

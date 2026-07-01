@@ -3,7 +3,9 @@
 Stories are work packets. They turn product intent into bounded implementation
 and validation work.
 
-No story packets are active yet.
+Active story packets:
+
+- `docs/stories/epics/E01-workflows/US-001-task-approval-channel-coordination.md`
 
 ## Normal Story
 

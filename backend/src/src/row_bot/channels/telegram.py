@@ -39,6 +39,7 @@ from telegram.ext import (
 import row_bot.agent as agent_mod
 from row_bot.brand import APP_DISPLAY_NAME
 from row_bot.channels import commands as ch_commands
+from row_bot.channels import task_approval as task_approval_helpers
 from row_bot.channels.base import Channel, ChannelCapabilities, ConfigField
 from row_bot.channels.auth_store import get_channel_secret
 from row_bot.threads import _save_thread_meta, _list_threads, _thread_exists
@@ -73,9 +74,8 @@ _app: Application | None = None         # Telegram Application instance
 _running = False                        # Whether the polling loop is active
 _bot_loop: asyncio.AbstractEventLoop | None = None  # Loop the bot was started on
 _pending_interrupts: dict[int, dict] = {}  # {chat_id: interrupt_data}
-_pending_task_approvals: dict[int, dict] = {}  # {message_id: {resume_token, task_name}}
 _pending_skill_choices: dict[str, dict] = {}  # {token: {thread_id, action, choices}}
-_pending_lock = threading.Lock()  # Guards both _pending_interrupts and _pending_task_approvals
+_pending_lock = threading.Lock()  # Guards _pending_interrupts and _pending_skill_choices
 _PENDING_TTL_SECONDS = 3600  # 1 hour — entries older than this are cleaned up
 
 
@@ -88,17 +88,17 @@ def _cleanup_stale_pending() -> None:
                      if now - v.get("_ts", now) > _PENDING_TTL_SECONDS]
         for k in stale_int:
             _pending_interrupts.pop(k, None)
-        stale_task = [k for k, v in _pending_task_approvals.items()
-                      if now - v.get("_ts", now) > _PENDING_TTL_SECONDS]
-        for k in stale_task:
-            _pending_task_approvals.pop(k, None)
+        stale_task_count = task_approval_helpers.cleanup_older_than(
+            _PENDING_TTL_SECONDS,
+            channel="telegram",
+        )
         stale_skills = [k for k, v in _pending_skill_choices.items()
                         if now - v.get("_ts", now) > 600]
         for k in stale_skills:
             _pending_skill_choices.pop(k, None)
-    if stale_int or stale_task or stale_skills:
+    if stale_int or stale_task_count or stale_skills:
         log.info("Cleaned up %d stale interrupts, %d stale task approvals, %d stale skill choices",
-                 len(stale_int), len(stale_task), len(stale_skills))
+                 len(stale_int), stale_task_count, len(stale_skills))
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -1040,34 +1040,26 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
 
     if cb_data.startswith("task_approve:") or cb_data.startswith("task_deny:"):
-        token_prefix = cb_data.split(":", 1)[1]
         approved = cb_data.startswith("task_approve:")
-        # Find full resume token from pending map
         msg_id = query.message.message_id
-        with _pending_lock:
-            info = _pending_task_approvals.pop(msg_id, None)
-        if info is None:
+        pending = task_approval_helpers.consume("telegram", msg_id)
+        if pending is None:
             await query.edit_message_text("ℹ️ This approval is no longer pending.")
             return
         action = "Approved ✅" if approved else "Denied ❌"
         await query.edit_message_text(
-            f"{action} — {_escape_html(info['task_name'])}"
+            f"{action} — {_escape_html(pending.task_name)}"
         )
         # Respond to approval in a thread pool — respond_to_approval
         # calls _resolve_approval_on_channels which may block on
         # other channels' send_outbound (e.g. Slack's fut.result()).
         try:
-            from row_bot.tasks import respond_to_approval
             loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
+            outcome = await loop.run_in_executor(
                 None,
-                lambda: respond_to_approval(
-                    info["resume_token"], approved,
-                    note="Approved via Telegram" if approved else "Denied via Telegram",
-                    source="telegram",
-                ),
+                lambda: task_approval_helpers.respond_to_pending(pending, approved),
             )
-            if not result:
+            if outcome.status == "expired_or_resolved":
                 await update.effective_chat.send_message(
                     "⚠️ Could not process approval — request may have expired."
                 )
@@ -1494,13 +1486,10 @@ def send_task_approval(chat_id: int, resume_token: str,
             sent = await _app.bot.send_message(
                 chat_id=chat_id, text=plain, reply_markup=keyboard,
             )
-        import time as _time
-        with _pending_lock:
-            _pending_task_approvals[sent.message_id] = {
-                "resume_token": resume_token,
-                "task_name": task_name,
-                "_ts": _time.time(),
-            }
+        task_approval_helpers.register(
+            "telegram", sent.message_id,
+            resume_token=resume_token, task_name=task_name,
+        )
         _sent_msg_id[0] = sent.message_id
 
     future = asyncio.run_coroutine_threadsafe(_send(), _bot_loop)
@@ -1532,8 +1521,7 @@ def _update_approval_msg(message_id: int, status: str,
             )
         except Exception as exc:
             log.warning("Could not edit approval message %d: %s", message_id, exc)
-        with _pending_lock:
-            _pending_task_approvals.pop(message_id, None)
+        task_approval_helpers.discard("telegram", message_id)
 
     future = asyncio.run_coroutine_threadsafe(_edit(), _bot_loop)
     try:
