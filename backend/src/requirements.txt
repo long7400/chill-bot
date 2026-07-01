@@ -60,7 +60,7 @@ ddgs
 langchain-google-community[gmail]
 
 # ── Document Loaders ────────────────────────────────────────────────────────
-pypdf>=6.13.1
+pypdf>=6.14.2
 
 # ── Structured Data (CSV / Excel / JSON) ────────────────────────────────────
 pandas
