@@ -5,7 +5,7 @@
 fastapi[standard]>=0.115
 starlette>=0.40
 uvicorn[standard]>=0.30
-jinja2>=3.1
+jinja2>=3.1.6
 python-multipart
 itsdangerous
 # JWT bearer auth for /api/v1 (Phase 3 RT9). Pin >=2.8; decode always passes an
